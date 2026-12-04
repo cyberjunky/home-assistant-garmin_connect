@@ -65,6 +65,7 @@ def mock_client() -> Generator[MagicMock]:
         client.fetch_blood_pressure_data = AsyncMock(return_value=mock_blood_pressure_data())
         client.fetch_menstrual_data = AsyncMock(return_value=mock_menstrual_data())
         client.fetch_nutrition_data = AsyncMock(return_value=mock_nutrition_data())
+        client.fetch_move_iq_data = AsyncMock(return_value=mock_move_iq_data())
         yield client
 
 
@@ -598,6 +599,55 @@ def mock_nutrition_data() -> dict:
                 "entries": 1,
             },
         ],
+    }
+
+
+def mock_move_iq_data() -> dict:
+    """Sample data for MoveIQCoordinator (fetch_move_iq_data output)."""
+    ride = {
+        "calendarDate": "2026-07-05",
+        "activityType": "cycling",
+        "activitySubType": None,
+        "startTime": datetime(2026, 7, 5, 16, 25, tzinfo=UTC),
+        "endTime": datetime(2026, 7, 5, 16, 42, tzinfo=UTC),
+        "durationMinutes": 17,
+    }
+    walk = {
+        "calendarDate": "2026-07-05",
+        "activityType": "walking",
+        "activitySubType": None,
+        "startTime": datetime(2026, 7, 5, 10, 0, tzinfo=UTC),
+        "endTime": datetime(2026, 7, 5, 10, 31, tzinfo=UTC),
+        "durationMinutes": 31,
+    }
+    run = {
+        "calendarDate": "2026-07-03",
+        "activityType": "running",
+        "activitySubType": None,
+        "startTime": datetime(2026, 7, 3, 6, 0, tzinfo=UTC),
+        "endTime": datetime(2026, 7, 3, 6, 40, tzinfo=UTC),
+        "durationMinutes": 40,
+    }
+    return {
+        "moveIqEvents": [ride, walk, run],
+        "lastMoveIqEvent": ride,
+        "moveIqToday": {
+            "count": 2,
+            "minutes": 48,
+            "byType": {
+                "cycling": {"count": 1, "minutes": 17},
+                "walking": {"count": 1, "minutes": 31},
+            },
+        },
+        "moveIqLast7Days": {
+            "count": 3,
+            "minutes": 88,
+            "byType": {
+                "cycling": {"count": 1, "minutes": 17},
+                "running": {"count": 1, "minutes": 40},
+                "walking": {"count": 1, "minutes": 31},
+            },
+        },
     }
 
 

@@ -38,6 +38,7 @@ from .coordinator import (
     GearCoordinator,
     GoalsCoordinator,
     MenstrualCoordinator,
+    MoveIQCoordinator,
     NutritionCoordinator,
     TrainingCoordinator,
     connect_plus_issue_id,
@@ -225,6 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GarminConnectConfigEntry
         blood_pressure=BloodPressureCoordinator(hass, entry, client, auth),
         menstrual=MenstrualCoordinator(hass, entry, client, auth),
         nutrition=NutritionCoordinator(hass, entry, client, auth),
+        move_iq=MoveIQCoordinator(hass, entry, client, auth),
         is_cn=is_cn,
     )
 

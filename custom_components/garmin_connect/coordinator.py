@@ -55,6 +55,7 @@ class GarminConnectCoordinators:
     blood_pressure: BloodPressureCoordinator
     menstrual: MenstrualCoordinator
     nutrition: NutritionCoordinator
+    move_iq: MoveIQCoordinator
     is_cn: bool = False
     """China region the client was built for; a change needs a reload."""
 
@@ -70,6 +71,7 @@ class GarminConnectCoordinators:
             self.blood_pressure,
             self.menstrual,
             self.nutrition,
+            self.move_iq,
         )
 
 
@@ -466,3 +468,16 @@ class NutritionCoordinator(BaseGarminCoordinator):
 
 
 type GarminConnectConfigEntry = ConfigEntry[GarminConnectCoordinators]
+
+
+class MoveIQCoordinator(BaseGarminCoordinator):
+    """Coordinator for Move IQ events: activities the watch detects on its own.
+
+    ~6 sensors, disabled by default: only polled while one is enabled.
+    """
+
+    data_name = "move_iq"
+
+    async def _fetch(self) -> dict[str, Any]:
+        """Fetch the last 7 days of Move IQ events."""
+        return await self.client.fetch_move_iq_data()
