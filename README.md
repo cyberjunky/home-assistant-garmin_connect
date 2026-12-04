@@ -73,7 +73,7 @@ After setup, configure these options via the integration's **Configure** button:
 
 ## Data updates
 
-The integration uses cloud polling to fetch data from Garmin Connect servers. Data is refreshed based on the configured scan interval (default: 5 minutes). Nine independent coordinators fetch data in parallel:
+The integration uses cloud polling to fetch data from Garmin Connect servers. Data is refreshed based on the configured scan interval (default: 5 minutes). Ten independent coordinators fetch data in parallel:
 
 | Coordinator | Data |
 |-------------|------|
@@ -86,6 +86,7 @@ The integration uses cloud polling to fetch data from Garmin Connect servers. Da
 | Blood Pressure | Systolic, diastolic, pulse |
 | Menstrual | Cycle phase, day, fertile window |
 | Nutrition | Consumed calories & macros, goals, per-meal breakdown (Connect+, disabled by default) |
+| Move IQ | Walks, runs and rides the watch detects on its own (disabled by default) |
 
 > **Yesterday's totals:** every poll asks Garmin for *today*. If the watch only uploads after midnight, the last hours of the previous day never reach the daily sensors. The `Yesterday …` stress, Body Battery, resting heart rate, intensity minutes and active calories sensors fix that. They are **disabled by default**: enable the ones you want under **Settings → Devices & services → Garmin Connect → Entities**. While at least one is enabled, the previous day's summary is read again when the date rolls over and when a new watch sync lands (one extra API call each time); with none enabled, nothing extra is fetched. Use them for end-of-day reports, or `garmin_connect.get_day_summary` for any other date.
 
@@ -95,7 +96,7 @@ The integration uses cloud polling to fetch data from Garmin Connect servers. Da
 
 All sensors are created under a single "Garmin Connect" device. Entity IDs follow the pattern `sensor.garmin_connect_[sensor_name]`.
 
-> **Note:** Most sensors are enabled by default. Menstrual cycle and nutrition sensors are disabled by default and can be enabled in the entity settings. Sensor values depend on your Garmin devices and connected apps — not all data may be available for your account.
+> **Note:** Most sensors are enabled by default. Menstrual cycle, nutrition and Move IQ sensors are disabled by default and can be enabled in the entity settings. Sensor values depend on your Garmin devices and connected apps — not all data may be available for your account.
 
 ### Activity & Steps
 
@@ -395,6 +396,32 @@ action:
   - service: notify.mobile_app
     data:
       message: "You're below 80% of your protein goal today."
+```
+
+### Move IQ
+
+Move IQ is the watch's automatic detection of walks, runs, rides and other movement you did not start an activity for. These events are not saved activities, so the activity sensors never see them; Garmin Connect lists them only in the day's timeline.
+
+| Sensor | Unit | Notes |
+|--------|------|-------|
+| Move IQ minutes today | min | Daily total; `by_type` (count and minutes per activity type) and `last_7_days` attributes |
+| Move IQ events today | events | Daily total |
+| Move IQ walking / running / cycling minutes today | min | Daily total for one type (0 when none was detected); `events` attribute |
+| Last Move IQ event | timestamp | Start of the newest event; `activity_type`, `end_time`, `duration_minutes`, and `recent_events` (the last 7 days, not recorded) |
+
+Move IQ sensors are disabled by default; while none is enabled, nothing is fetched. Once one is enabled, each poll reads today's events (one API call) and the 6 days before at most once an hour, since the watch can sync them late. Events show up after the watch syncs.
+
+The daily totals keep long-term statistics, so weekly, monthly or yearly figures need no extra sensors. For example, cycling minutes per week:
+
+```yaml
+type: statistics-graph
+entities:
+  - sensor.garmin_connect_move_iq_cycling_minutes_today
+stat_types:
+  - change
+period: week
+chart_type: bar
+days_to_show: 90
 ```
 
 ### Gear Tracking
