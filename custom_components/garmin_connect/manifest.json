@@ -22,5 +22,5 @@
   "requirements": [
     "ha-garmin==0.2.2"
   ],
-  "version": "3.1.2"
+  "version": "3.1.3"
 }
