@@ -43,6 +43,7 @@ from .coordinator import (
     TrainingCoordinator,
     connect_plus_issue_id,
     lifetime_hidden_issue_id,
+    move_iq_reset_store,
 )
 from .services import async_setup_services
 
@@ -268,7 +269,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: GarminConnectConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GarminConnectConfigEntry) -> None:
-    """Remove the entry's repair issues along with it."""
+    """Remove the entry's stored data and repair issues."""
+    await move_iq_reset_store(hass, entry.entry_id).async_remove()
     for issue_id in (
         connect_plus_issue_id(entry.entry_id),
         lifetime_hidden_issue_id(entry.entry_id),

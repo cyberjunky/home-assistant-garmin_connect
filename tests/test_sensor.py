@@ -715,6 +715,11 @@ async def test_move_iq_daily_totals_follow_the_fetched_garmin_day(
                 assert ATTR_LAST_RESET not in state.attributes
 
     assert_reset("2026-07-05T00:00:00+02:00")
+    mock_client.now.return_value = before_midnight
+    assert await hass.config_entries.async_reload(prepared_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert_reset("2026-07-05T00:00:00+02:00")
+
     corrected = mock_move_iq_data()
     corrected["moveIqToday"]["minutes"] = 31
 

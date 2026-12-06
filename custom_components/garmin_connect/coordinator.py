@@ -18,6 +18,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -470,6 +471,11 @@ class NutritionCoordinator(BaseGarminCoordinator):
 type GarminConnectConfigEntry = ConfigEntry[GarminConnectCoordinators]
 
 
+def move_iq_reset_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, str]]:
+    """Store the Move IQ reset timestamp for one Garmin account."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.move_iq_reset", atomic_writes=True)
+
+
 class MoveIQCoordinator(BaseGarminCoordinator):
     """Coordinator for Move IQ events: activities the watch detects on its own.
 
@@ -478,15 +484,29 @@ class MoveIQCoordinator(BaseGarminCoordinator):
 
     data_name = "move_iq"
 
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, client: GarminClient, auth: GarminAuth
+    ) -> None:
+        """Initialize the coordinator and its reset store."""
+        super().__init__(hass, entry, client, auth)
+        self._reset_store = move_iq_reset_store(hass, entry.entry_id)
+
     async def _fetch(self) -> dict[str, Any]:
         """Fetch the last 7 days of Move IQ events and their daily reset time."""
+        day_start: datetime | None
+        if self.data is None:
+            saved = await self._reset_store.async_load()
+            day_start = dt_util.parse_datetime(saved["day_start"]) if saved else None
+        else:
+            day_start = self.data["moveIqDayStart"]
+
         now = self.client.now()
         target_date = now.date()
         data = await self.client.fetch_move_iq_data(target_date)
 
-        # Keep the reset stable within the same Garmin date, including when
-        # the client learns a different UTC offset between polls.
-        day_start = self.data.get("moveIqDayStart") if self.data else None
+        # Local midnight encodes both the Garmin date and the offset first
+        # used for that date. Retain it even if the offset changes on reload.
         if day_start is None or day_start.date() != target_date:
             day_start = datetime.combine(target_date, time.min, tzinfo=now.tzinfo)
+            await self._reset_store.async_save({"day_start": day_start.isoformat()})
         return {**data, "moveIqDayStart": day_start}
