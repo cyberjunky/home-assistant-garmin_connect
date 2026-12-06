@@ -9,7 +9,7 @@ import asyncio
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from ha_garmin import GarminAuth, GarminClient
@@ -479,5 +479,14 @@ class MoveIQCoordinator(BaseGarminCoordinator):
     data_name = "move_iq"
 
     async def _fetch(self) -> dict[str, Any]:
-        """Fetch the last 7 days of Move IQ events."""
-        return await self.client.fetch_move_iq_data()
+        """Fetch the last 7 days of Move IQ events and their daily reset time."""
+        now = self.client.now()
+        target_date = now.date()
+        data = await self.client.fetch_move_iq_data(target_date)
+
+        # Keep the reset stable within the same Garmin date, including when
+        # the client learns a different UTC offset between polls.
+        day_start = self.data.get("moveIqDayStart") if self.data else None
+        if day_start is None or day_start.date() != target_date:
+            day_start = datetime.combine(target_date, time.min, tzinfo=now.tzinfo)
+        return {**data, "moveIqDayStart": day_start}

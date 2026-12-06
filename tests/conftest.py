@@ -56,6 +56,7 @@ def mock_client() -> Generator[MagicMock]:
     """Return a mock GarminClient with all fetch methods stubbed."""
     with patch("custom_components.garmin_connect.GarminClient") as mock_cls:
         client = mock_cls.return_value = MagicMock(spec=GarminClient)
+        client.now.return_value = datetime(2026, 7, 5, 23, 55, tzinfo=UTC)
         client.fetch_core_data = AsyncMock(return_value=mock_core_data())
         client.fetch_activity_data = AsyncMock(return_value=mock_activity_data())
         client.fetch_training_data = AsyncMock(return_value=mock_training_data())

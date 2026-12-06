@@ -411,7 +411,7 @@ Move IQ is the watch's automatic detection of walks, runs, rides and other movem
 
 Move IQ sensors are disabled by default; while none is enabled, nothing is fetched. Once one is enabled, each poll reads today's events (one API call) and the 6 days before at most once an hour, since the watch can sync them late. Events show up after the watch syncs.
 
-The daily totals keep long-term statistics, so weekly, monthly or yearly figures need no extra sensors. For example, cycling minutes per week:
+The daily totals reset at the start of the Garmin calendar day and keep long-term statistics, so weekly, monthly or yearly figures need no extra sensors. For example, cycling minutes per week:
 
 ```yaml
 type: statistics-graph

@@ -681,7 +681,6 @@ async def test_move_iq_sensor_values(hass: HomeAssistant, entry: MockConfigEntry
     assert _extra(running) == {"events": 0}
 
     minutes = _state(hass, "moveIqMinutesToday")
-    assert minutes.attributes[ATTR_LAST_RESET] == dt_util.start_of_local_day().isoformat()
     assert minutes.attributes["by_type"]["walking"] == {"count": 1, "minutes": 31}
     assert minutes.attributes["last_7_days"]["minutes"] == 88
 
@@ -691,6 +690,58 @@ async def test_move_iq_sensor_values(hass: HomeAssistant, entry: MockConfigEntry
     assert last.attributes["activity_type"] == "cycling"
     assert last.attributes["duration_minutes"] == 17
     assert len(last.attributes["recent_events"]) == 3
+
+
+@enable_all
+async def test_move_iq_daily_totals_follow_the_fetched_garmin_day(
+    hass: HomeAssistant, prepared_entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """Keep same-day corrections and roll over when the fetched Garmin date changes."""
+    await hass.config.async_set_time_zone("UTC")
+    garmin_zone = datetime.timezone(datetime.timedelta(hours=2))
+    mock_client.now.return_value = datetime.datetime(2026, 7, 5, 18, tzinfo=garmin_zone)
+    await _setup(hass, prepared_entry)
+    learned_zone = datetime.timezone(datetime.timedelta(hours=3))
+    before_midnight = datetime.datetime(2026, 7, 5, 23, 55, tzinfo=learned_zone)
+    after_midnight = before_midnight + datetime.timedelta(minutes=5)
+
+    def assert_reset(expected: str) -> None:
+        for desc in MOVE_IQ_SENSORS:
+            state = _state(hass, desc.key)
+            if desc.daily_total:
+                assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.TOTAL
+                assert state.attributes[ATTR_LAST_RESET] == expected, desc.key
+            else:
+                assert ATTR_LAST_RESET not in state.attributes
+
+    assert_reset("2026-07-05T00:00:00+02:00")
+    corrected = mock_move_iq_data()
+    corrected["moveIqToday"]["minutes"] = 31
+
+    async def fetch_during_rollover(target_date: date) -> dict[str, Any]:
+        assert target_date == before_midnight.date()
+        # The request completes after Garmin midnight, with the old day's totals.
+        mock_client.now.return_value = after_midnight
+        return corrected
+
+    mock_client.now.return_value = before_midnight
+    mock_client.fetch_move_iq_data.side_effect = fetch_during_rollover
+    await prepared_entry.runtime_data.move_iq.async_refresh()
+    assert _state(hass, "moveIqMinutesToday").state == "31"
+    # Learning Garmin's offset on the same day must not turn a correction into a reset.
+    assert_reset("2026-07-05T00:00:00+02:00")
+
+    mock_client.fetch_move_iq_data.side_effect = None
+    await _push(
+        hass,
+        prepared_entry,
+        mock_client,
+        "move_iq",
+        {"moveIqToday": {"count": 0, "minutes": 0, "byType": {}}},
+    )
+    mock_client.fetch_move_iq_data.assert_awaited_with(after_midnight.date())
+    assert _state(hass, "moveIqMinutesToday").state == "0"
+    assert_reset("2026-07-06T00:00:00+03:00")
 
 
 @enable_all

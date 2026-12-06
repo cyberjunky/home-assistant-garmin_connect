@@ -94,9 +94,9 @@ class GarminConnectSensorEntityDescription(SensorEntityDescription):
     daily_total: bool = False
     """A total for the current day that can also go down (e.g. a deleted meal).
 
-    Uses state class TOTAL with last_reset at local midnight: TOTAL_INCREASING
-    would read any drop of more than 10% as a meter reset and add the whole new
-    value to the long-term sum again.
+    Uses state class TOTAL with last_reset at the start of the data's day.
+    TOTAL_INCREASING would read any drop of more than 10% as a meter reset and
+    add the whole new value to the long-term sum again.
     """
 
 
@@ -2713,10 +2713,13 @@ class GarminConnectSensor(CoordinatorEntity[BaseGarminCoordinator], RestoreSenso
 
     @property
     def last_reset(self) -> datetime.datetime | None:
-        """Daily totals restart at local midnight."""
-        if self.entity_description.daily_total:
-            return dt_util.start_of_local_day()
-        return None
+        """Return the start of the day represented by the total."""
+        if not self.entity_description.daily_total:
+            return None
+        if self.entity_description.coordinator_type is CoordinatorType.MOVE_IQ:
+            data = self.coordinator.data
+            return cast(datetime.datetime, data["moveIqDayStart"]) if data else None
+        return dt_util.start_of_local_day()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
