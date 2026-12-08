@@ -625,6 +625,29 @@ unschedule_workout:
           mode: box
           min: 1
           max: 999999999999
+
+get_workout:
+  name: Get workout
+  description: Return a library workout's complete definition, e.g. to change it and pass it to update_workout.
+  fields:
+    entity_id:
+      name: Garmin Connect entity
+      description: Optional Garmin Connect entity whose account owns the workout.
+      selector:
+        entity:
+          integration: garmin_connect
+          domain: sensor
+    workout_id:
+      name: Workout ID
+      description: ID of the workout to read.
+      required: true
+      example: 1234567890
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 999999999999
+
 get_day_summary:
   name: Get day summary
   description: Fetch the daily summary (steps, stress, Body Battery, resting heart rate, intensity minutes) for any date from Garmin Connect and return it.
