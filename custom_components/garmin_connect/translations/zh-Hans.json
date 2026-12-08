@@ -353,6 +353,14 @@
         "schedule_id": { "name": "安排 ID", "description": "日历条目 ID（schedule_workout 返回的 schedule_id，或计划训练的 id）。" }
       }
     },
+    "get_workout": {
+      "name": "获取训练",
+      "description": "返回训练库中某个训练的完整定义，例如修改后传给 update_workout。",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect 实体", "description": "可选的 Garmin Connect 实体，用于指定训练所属的账户。" },
+        "workout_id": { "name": "训练 ID", "description": "Garmin 训练 ID。" }
+      }
+    },
     "set_active_gear": {
       "name": "设置默认装备",
       "description": "将装备设置为某活动类型的默认装备。",
@@ -479,6 +487,7 @@
     "delete_workout_failed": { "message": "删除训练失败：{error}" },
     "schedule_workout_failed": { "message": "安排训练失败：{error}" },
     "unschedule_workout_failed": { "message": "取消安排训练失败：{error}" },
+    "get_workout_failed": { "message": "获取训练失败：{error}" },
     "ambiguous_account": { "message": "已配置多个 Garmin Connect 账户。请提供 entity_id 以选择要使用的账户。" },
     "auth_failed": { "message": "Garmin Connect 身份验证失败：{error}" },
     "reauth_required": { "message": "{account} 的 Garmin Connect 凭据需要重新验证" },

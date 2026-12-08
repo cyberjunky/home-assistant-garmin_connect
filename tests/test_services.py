@@ -1,5 +1,6 @@
 """Tests for Garmin Connect services, called through Home Assistant's service registry."""
 
+import copy
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from custom_components.garmin_connect.services import (
     CREATE_WORKOUT_SCHEMA,
     DELETE_WORKOUT_SCHEMA,
     DOWNLOAD_ACTIVITY_SCHEMA,
+    GET_WORKOUT_SCHEMA,
 )
 
 from .conftest import (
@@ -130,7 +132,7 @@ async def second_account(
 async def test_setup_registers_all_services(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Setting up the integration registers all 17 actions."""
+    """Setting up the integration registers all 18 actions."""
     assert set(hass.services.async_services_for_domain(DOMAIN)) == {
         "set_active_gear",
         "add_body_composition",
@@ -148,6 +150,7 @@ async def test_setup_registers_all_services(
         "delete_workout",
         "schedule_workout",
         "unschedule_workout",
+        "get_workout",
         "get_day_summary",
     }
 
@@ -1447,6 +1450,141 @@ async def test_workout_error_wrapped_without_refresh(
     assert mock_client.fetch_activity_data.await_count == refreshes
 
 
+# ── get_workout ─────────────────────────────────────────────────────────────
+
+# As Garmin returns it: IDs on the workout, segments and steps must all survive.
+_STORED_WORKOUT = {
+    "workoutId": 42,
+    "ownerId": 1,
+    "workoutName": "Easy",
+    "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+    "workoutSegments": [
+        {
+            "segmentOrder": 1,
+            "workoutSteps": [
+                {
+                    "type": "ExecutableStepDTO",
+                    "stepId": 9001,
+                    "stepOrder": 1,
+                    "endConditionValue": 1800.0,
+                    "zoneNumber": None,
+                    "repeatUntilStepIdValue": None,
+                }
+            ],
+        }
+    ],
+}
+
+
+async def test_get_workout_requires_response(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """get_workout only makes sense with return_response."""
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "get_workout", {"workout_id": 42})
+    mock_client.get_workout.assert_not_awaited()
+
+
+async def test_get_workout_returns_unmodified_definition(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """The full DTO comes back as is and can be passed straight to update_workout."""
+    mock_client.get_workout.return_value = copy.deepcopy(_STORED_WORKOUT)
+    refreshes = mock_client.fetch_activity_data.await_count
+
+    response = await _call(hass, "get_workout", {"workout_id": "42"}, return_response=True)
+
+    assert response == {"workout_id": 42, "found": True, "workout": _STORED_WORKOUT}
+    mock_client.get_workout.assert_awaited_once_with(42)
+    assert mock_client.fetch_activity_data.await_count == refreshes
+
+    await _call(hass, "update_workout", {"workout_id": 42, "workout": response["workout"]})
+    mock_client.update_workout.assert_awaited_once_with(workout_id=42, workout=_STORED_WORKOUT)
+
+
+async def test_get_workout_missing(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """Garmin's 404 reaches us as {}: not found, not an error."""
+    mock_client.get_workout.return_value = {}
+
+    response = await _call(hass, "get_workout", {"workout_id": 42}, return_response=True)
+
+    assert response == {"workout_id": 42, "found": False, "workout": None}
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [({**_STORED_WORKOUT, "workoutId": 43}, "returned workout 43"), ({"workoutName": "Easy"}, "workoutId")],
+)
+async def test_get_workout_other_identity_fails(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MagicMock,
+    answer: dict[str, Any],
+    reason: str,
+) -> None:
+    """A workout that is not the one asked for must never be returned as it."""
+    mock_client.get_workout.return_value = answer
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "get_workout", {"workout_id": 42}, return_response=True)
+    assert err.value.translation_key == "get_workout_failed"
+    assert reason in err.value.translation_placeholders["error"]
+    assert not isinstance(err.value, ServiceValidationError)
+
+
+@pytest.mark.parametrize("error", [GarminConnectError("boom"), ValueError("bad")])
+async def test_get_workout_error_wrapped(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MagicMock,
+    error: Exception,
+) -> None:
+    """get_workout wraps library failures in get_workout_failed."""
+    mock_client.get_workout.side_effect = error
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "get_workout", {"workout_id": 42}, return_response=True)
+    assert err.value.translation_key == "get_workout_failed"
+    assert not isinstance(err.value, ServiceValidationError)
+    assert err.value.__cause__ is error
+
+
+@pytest.mark.parametrize("workout_id", [0, -1, 1.9, True, "abc"])
+async def test_get_workout_rejects_bad_id(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MagicMock,
+    workout_id: Any,
+) -> None:
+    """The schema rejects IDs that are not positive integers before Garmin is asked."""
+    with pytest.raises(vol.Invalid):
+        await _call(hass, "get_workout", {"workout_id": workout_id}, return_response=True)
+    mock_client.get_workout.assert_not_awaited()
+
+
+async def test_get_workout_targets_entity_config_entry(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    second_account: tuple[MockConfigEntry, MagicMock],
+) -> None:
+    """get_workout reads from the account that owns entity_id."""
+    entry, second_client = second_account
+    second_client.get_workout.return_value = copy.deepcopy(_STORED_WORKOUT)
+
+    response = await _call(
+        hass,
+        "get_workout",
+        {"entity_id": _entity_id(hass, entry, "weightKg"), "workout_id": 42},
+        return_response=True,
+    )
+
+    assert response["found"] is True
+    second_client.get_workout.assert_awaited_once_with(42)
+    mock_client.get_workout.assert_not_awaited()
+
+
 # ── Day summary ─────────────────────────────────────────────────────────────
 
 
@@ -1543,9 +1681,10 @@ def test_workout_ids_reject_values_int_would_change(workout_id: Any) -> None:
         DELETE_WORKOUT_SCHEMA({"workout_id": workout_id})
 
 
+@pytest.mark.parametrize("schema", [DELETE_WORKOUT_SCHEMA, GET_WORKOUT_SCHEMA])
 @pytest.mark.parametrize("workout_id", [42, 42.0, "42", " 42 "])
-def test_workout_ids_accept_whole_numbers(workout_id: Any) -> None:
-    assert DELETE_WORKOUT_SCHEMA({"workout_id": workout_id})["workout_id"] == 42
+def test_workout_ids_accept_whole_numbers(schema: vol.Schema, workout_id: Any) -> None:
+    assert schema({"workout_id": workout_id})["workout_id"] == 42
 
 
 @pytest.mark.parametrize("schema", [DOWNLOAD_ACTIVITY_SCHEMA, ADD_GEAR_TO_ACTIVITY_SCHEMA])

@@ -51,6 +51,7 @@ SERVICE_UPDATE_WORKOUT = "update_workout"
 SERVICE_DELETE_WORKOUT = "delete_workout"
 SERVICE_SCHEDULE_WORKOUT = "schedule_workout"
 SERVICE_UNSCHEDULE_WORKOUT = "unschedule_workout"
+SERVICE_GET_WORKOUT = "get_workout"
 SERVICE_GET_DAY_SUMMARY = "get_day_summary"
 
 # Errors the library raises for bad input (unparsable timestamp, value out of
@@ -302,6 +303,13 @@ UNSCHEDULE_WORKOUT_SCHEMA = vol.Schema(
     {
         vol.Optional("entity_id"): cv.entity_id,
         vol.Required("schedule_id"): _positive_id,
+    }
+)
+
+GET_WORKOUT_SCHEMA = vol.Schema(
+    {
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Required("workout_id"): _positive_id,
     }
 )
 
@@ -849,6 +857,24 @@ def async_setup_services(hass: HomeAssistant) -> None:
             scheduled_workout_id=call.data["schedule_id"],
         )
 
+    async def handle_get_workout(call: ServiceCall) -> ServiceResponse:
+        """Return a library workout as Garmin stores it, ready for update_workout."""
+        client = _get_client(hass, entity_id=call.data.get("entity_id"))
+        workout_id: int = call.data["workout_id"]
+        try:
+            # The library answers {} when Garmin returns no workout (404, 204, non-dict).
+            workout = await client.get_workout(workout_id)
+            if workout and (returned_id := _returned_id(workout, "workoutId")) != workout_id:
+                raise GarminConnectError(f"Garmin returned workout {returned_id} for {workout_id}")
+        except _SERVICE_ERRORS as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="get_workout_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        # Unmodified: step IDs must survive so the definition can be fed back.
+        return {"workout_id": workout_id, "found": bool(workout), "workout": workout or None}
+
     async def handle_get_day_summary(call: ServiceCall) -> ServiceResponse:
         """Return the daily summary for any date (backfills a day the watch synced late)."""
         coordinators = _get_coordinators(hass, entity_id=call.data.get("entity_id"))
@@ -965,6 +991,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_UNSCHEDULE_WORKOUT,
         handle_unschedule_workout,
         schema=UNSCHEDULE_WORKOUT_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_WORKOUT,
+        handle_get_workout,
+        schema=GET_WORKOUT_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
