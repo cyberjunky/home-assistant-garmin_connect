@@ -11,6 +11,6 @@ pytest-cov
 pytest-homeassistant==2026.11.2
 pyupgrade==3.22.0
 ruff==0.17.6
-types-pytz==2026.6.0.20261031
+types-pytz==2026.6.0.20261202
 types-requests
 vulture==2.16
