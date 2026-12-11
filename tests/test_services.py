@@ -37,6 +37,7 @@ from .conftest import (
     mock_gear_data,
     mock_goals_data,
     mock_menstrual_data,
+    mock_move_iq_data,
     mock_nutrition_data,
     mock_training_data,
 )
@@ -106,6 +107,7 @@ async def second_account(
         ("fetch_blood_pressure_data", mock_blood_pressure_data),
         ("fetch_menstrual_data", mock_menstrual_data),
         ("fetch_nutrition_data", mock_nutrition_data),
+        ("fetch_move_iq_data", mock_move_iq_data),
     ):
         setattr(client, method, AsyncMock(return_value=data()))
     client.today.return_value = date(2026, 1, 15)

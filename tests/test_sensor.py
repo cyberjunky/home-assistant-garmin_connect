@@ -61,6 +61,7 @@ from custom_components.garmin_connect.sensor import (
     GEAR_SENSORS,
     GOALS_SENSORS,
     MENSTRUAL_CYCLE_SENSORS,
+    MOVE_IQ_SENSORS,
     NUTRITION_SENSORS,
     TRAINING_SENSORS,
     CoordinatorType,
@@ -73,6 +74,7 @@ from .conftest import (
     mock_body_data,
     mock_goals_data,
     mock_menstrual_data,
+    mock_move_iq_data,
     mock_nutrition_data,
     mock_training_data,
 )
@@ -331,12 +333,14 @@ def test_sensor_classes(
 
 
 @pytest.mark.parametrize(
-    "group", [MENSTRUAL_CYCLE_SENSORS, NUTRITION_SENSORS], ids=["menstrual", "nutrition"]
+    "group",
+    [MENSTRUAL_CYCLE_SENSORS, NUTRITION_SENSORS, MOVE_IQ_SENSORS],
+    ids=["menstrual", "nutrition", "move_iq"],
 )
 def test_privacy_and_paid_sensor_groups_disabled_by_default(
     group: tuple[GarminConnectSensorEntityDescription, ...],
 ) -> None:
-    """Menstrual (privacy) and nutrition (Connect+) sensors are opt-in."""
+    """Menstrual (privacy), nutrition (Connect+) and Move IQ (extra calls) sensors are opt-in."""
     for desc in group:
         assert desc.entity_registry_enabled_default is False, (
             f"{desc.key} should be disabled by default"
@@ -659,6 +663,114 @@ async def test_nutrition_sensors_unknown_when_feature_unavailable(
         state = _state(hass, desc.key)
         assert state.state == STATE_UNKNOWN, desc.key
         assert _extra(state) == {}, desc.key
+
+
+# ── Move IQ ───────────────────────────────────────────────────────────────────
+
+
+@enable_all
+async def test_move_iq_sensor_values(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Today's totals overall and per type; the last event carries the week's events."""
+    assert _state(hass, "moveIqMinutesToday").state == "48"
+    assert _state(hass, "moveIqEventsToday").state == "2"
+    assert _state(hass, "moveIqCyclingMinutesToday").state == "17"
+    assert _state(hass, "moveIqWalkingMinutesToday").state == "31"
+    # No run today: 0 minutes, not unknown, so the daily statistics stay continuous.
+    running = _state(hass, "moveIqRunningMinutesToday")
+    assert running.state == "0"
+    assert _extra(running) == {"events": 0}
+
+    minutes = _state(hass, "moveIqMinutesToday")
+    assert minutes.attributes["by_type"]["walking"] == {"count": 1, "minutes": 31}
+    assert minutes.attributes["last_7_days"]["minutes"] == 88
+
+    last = _state(hass, "lastMoveIqEvent")
+    data = mock_move_iq_data()
+    assert last.state == data["lastMoveIqEvent"]["startTime"].isoformat()
+    assert last.attributes["activity_type"] == "cycling"
+    assert last.attributes["duration_minutes"] == 17
+    assert len(last.attributes["recent_events"]) == 3
+
+
+@enable_all
+async def test_move_iq_daily_totals_follow_the_fetched_garmin_day(
+    hass: HomeAssistant, prepared_entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """Keep same-day corrections and roll over when the fetched Garmin date changes."""
+    await hass.config.async_set_time_zone("UTC")
+    garmin_zone = datetime.timezone(datetime.timedelta(hours=2))
+    mock_client.now.return_value = datetime.datetime(2026, 7, 5, 18, tzinfo=garmin_zone)
+    await _setup(hass, prepared_entry)
+    learned_zone = datetime.timezone(datetime.timedelta(hours=3))
+    before_midnight = datetime.datetime(2026, 7, 5, 23, 55, tzinfo=learned_zone)
+    after_midnight = before_midnight + datetime.timedelta(minutes=5)
+
+    def assert_reset(expected: str) -> None:
+        for desc in MOVE_IQ_SENSORS:
+            state = _state(hass, desc.key)
+            if desc.daily_total:
+                assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.TOTAL
+                assert state.attributes[ATTR_LAST_RESET] == expected, desc.key
+            else:
+                assert ATTR_LAST_RESET not in state.attributes
+
+    assert_reset("2026-07-05T00:00:00+02:00")
+    mock_client.now.return_value = before_midnight
+    assert await hass.config_entries.async_reload(prepared_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert_reset("2026-07-05T00:00:00+02:00")
+
+    corrected = mock_move_iq_data()
+    corrected["moveIqToday"]["minutes"] = 31
+
+    async def fetch_during_rollover(target_date: date) -> dict[str, Any]:
+        assert target_date == before_midnight.date()
+        # The request completes after Garmin midnight, with the old day's totals.
+        mock_client.now.return_value = after_midnight
+        return corrected
+
+    mock_client.now.return_value = before_midnight
+    mock_client.fetch_move_iq_data.side_effect = fetch_during_rollover
+    await prepared_entry.runtime_data.move_iq.async_refresh()
+    assert _state(hass, "moveIqMinutesToday").state == "31"
+    # Learning Garmin's offset on the same day must not turn a correction into a reset.
+    assert_reset("2026-07-05T00:00:00+02:00")
+
+    mock_client.fetch_move_iq_data.side_effect = None
+    await _push(
+        hass,
+        prepared_entry,
+        mock_client,
+        "move_iq",
+        {"moveIqToday": {"count": 0, "minutes": 0, "byType": {}}},
+    )
+    mock_client.fetch_move_iq_data.assert_awaited_with(after_midnight.date())
+    assert _state(hass, "moveIqMinutesToday").state == "0"
+    assert_reset("2026-07-06T00:00:00+03:00")
+
+
+@enable_all
+@pytest.mark.parametrize(
+    "garmin_data",
+    [
+        {
+            "move_iq": {
+                "moveIqEvents": [],
+                "lastMoveIqEvent": {},
+                "moveIqToday": {"count": 0, "minutes": 0, "byType": {}},
+                "moveIqLast7Days": {"count": 0, "minutes": 0, "byType": {}},
+            }
+        }
+    ],
+    indirect=True,
+)
+async def test_move_iq_sensors_without_events(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """A week without Move IQ: totals are 0, the last event is unknown."""
+    assert _state(hass, "moveIqMinutesToday").state == "0"
+    assert _state(hass, "moveIqCyclingMinutesToday").state == "0"
+    last = _state(hass, "lastMoveIqEvent")
+    assert last.state == STATE_UNKNOWN
+    assert _extra(last) == {"recent_events": []}
 
 
 # ── Core: health and sleep ────────────────────────────────────────────────────

@@ -268,6 +268,7 @@ async def test_coordinator_names_use_data_domain(init_integration: MockConfigEnt
             "blood_pressure",
             "menstrual",
             "nutrition",
+            "move_iq",
         )
     ]
 
