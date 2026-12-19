@@ -9,7 +9,7 @@ import asyncio
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from ha_garmin import GarminAuth, GarminClient
@@ -237,6 +237,112 @@ def summarize_day(raw: dict[str, Any], day: date) -> dict[str, Any]:
     }
 
 
+# Garmin's sleepLevels activityLevel values.
+_SLEEP_STAGES = {0: "deep", 1: "light", 2: "rem", 3: "awake"}
+
+
+def _time_from_ms(value: Any) -> str | None:
+    """Return a Garmin epoch-ms GMT timestamp as ISO 8601 UTC."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()
+    except OverflowError, OSError, ValueError:
+        return None
+
+
+def _time_from_text(value: Any) -> str | None:
+    """Return a Garmin GMT timestamp like '2026-10-17T03:12:00.0' as ISO 8601 UTC."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC).isoformat()
+    return parsed.astimezone(UTC).isoformat()
+
+
+def _number(value: Any) -> int | float | None:
+    """Return value if it is a real number (not a bool), else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def summarize_sleep(raw: dict[str, Any]) -> dict[str, Any]:
+    """Map a raw Garmin sleep record to its overnight series.
+
+    Times are ISO 8601 UTC. Samples Garmin could not measure (missing,
+    zero or negative readings) are dropped; movement and sleep stages keep 0,
+    which is a real value there.
+    """
+
+    def _rows(key: str) -> list[dict[str, Any]]:
+        items = raw.get(key)
+        return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+    def _points(key: str, time_key: str, value_key: str, parse: Any) -> list[dict[str, Any]]:
+        points = []
+        for item in _rows(key):
+            time = parse(item.get(time_key))
+            value = _number(item.get(value_key))
+            if time is not None and value is not None and value > 0:
+                points.append({"time": time, "value": value})
+        return points
+
+    spo2 = []
+    for item in _rows("wellnessEpochSPO2DataDTOList"):
+        time = _time_from_text(item.get("epochTimestamp"))
+        value = _number(item.get("spo2Reading"))
+        if time is None or value is None or value <= 0:
+            continue
+        point: dict[str, Any] = {"time": time, "value": value}
+        if (confidence := _number(item.get("readingConfidence"))) is not None:
+            point["confidence"] = confidence
+        spo2.append(point)
+
+    movement = []
+    for item in _rows("sleepMovement"):
+        start = _time_from_text(item.get("startGMT"))
+        end = _time_from_text(item.get("endGMT"))
+        level = _number(item.get("activityLevel"))
+        if start is not None and end is not None and level is not None and level >= 0:
+            movement.append({"start": start, "end": end, "level": level})
+
+    stages = []
+    for item in _rows("sleepLevels"):
+        start = _time_from_text(item.get("startGMT"))
+        end = _time_from_text(item.get("endGMT"))
+        level = _number(item.get("activityLevel"))
+        # Stage codes are whole numbers; anything else isn't a stage.
+        stage = (
+            _SLEEP_STAGES.get(int(level))
+            if level is not None and float(level).is_integer()
+            else None
+        )
+        if start is not None and end is not None and stage is not None:
+            stages.append({"start": start, "end": end, "stage": stage})
+
+    daily = raw.get("dailySleepDTO") or {}
+    return {
+        "sleep_start": _time_from_ms(daily.get("sleepStartTimestampGMT")),
+        "sleep_end": _time_from_ms(daily.get("sleepEndTimestampGMT")),
+        "spo2": spo2,
+        "heart_rate": _points("sleepHeartRate", "startGMT", "value", _time_from_ms),
+        "respiration": _points(
+            "wellnessEpochRespirationDataDTOList",
+            "startTimeGMT",
+            "respirationValue",
+            _time_from_ms,
+        ),
+        "movement": movement,
+        "stages": stages,
+        "restless_moments": _points("sleepRestlessMoments", "startGMT", "value", _time_from_ms),
+    }
+
+
 class CoreCoordinator(BaseGarminCoordinator):
     """Coordinator for core data: summary, steps, sleep (~50 sensors).
 
@@ -308,6 +414,11 @@ class CoreCoordinator(BaseGarminCoordinator):
         fields["totalSteps"] = (raw or {}).get("totalSteps")
         fields["totalDistanceMeters"] = (raw or {}).get("totalDistanceMeters")
         return {"summary": fields, "raw": raw or {}}
+
+    async def async_get_sleep(self, day: date) -> dict[str, Any]:
+        """Return the overnight series and raw sleep record for any date."""
+        raw = await self.client.get_sleep_data(day)
+        return {**summarize_sleep(raw or {}), "raw": raw or {}}
 
 
 class ActivityCoordinator(BaseGarminCoordinator):
