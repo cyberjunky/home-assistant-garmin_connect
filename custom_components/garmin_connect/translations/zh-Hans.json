@@ -470,6 +470,14 @@
         "date": { "name": "日期", "description": "要获取的日期。" },
         "entity_id": { "name": "Garmin Connect 实体", "description": "可选，指定要读取其账户的 Garmin Connect 实体。" }
       }
+    },
+    "get_sleep_data": {
+      "name": "获取睡眠数据",
+      "description": "从 Garmin Connect 获取任意日期的睡眠记录，并返回整夜的数据序列（脉搏血氧、心率、呼吸、体动、睡眠阶段、不安稳时刻）。",
+      "fields": {
+        "date": { "name": "日期", "description": "夜间睡眠结束的那一天。" },
+        "entity_id": { "name": "Garmin Connect 实体", "description": "可选，指定要读取其账户的 Garmin Connect 实体。" }
+      }
     }
   },
   "exceptions": {
@@ -507,7 +515,8 @@
     "unsupported_file_format": { "message": "不支持的活动文件 {file_path}。支持的格式:{formats}" },
     "upload_activity_failed": { "message": "上传活动失败:{error}" },
     "add_nutrition_failed": { "message": "记录营养失败:{error}" },
-    "get_day_summary_failed": { "message": "获取每日摘要失败：{error}" }
+    "get_day_summary_failed": { "message": "获取每日摘要失败：{error}" },
+    "get_sleep_data_failed": { "message": "获取睡眠数据失败：{error}" }
   },
   "issues": {
     "connect_plus_required": {

@@ -21,7 +21,7 @@ from custom_components.garmin_connect.const import (
     CONF_TOKEN,
     DOMAIN,
 )
-from custom_components.garmin_connect.coordinator import summarize_day
+from custom_components.garmin_connect.coordinator import summarize_day, summarize_sleep
 
 from .conftest import ENTRY_DATA, mock_body_data
 
@@ -582,3 +582,97 @@ async def test_translated_errors_render_their_cause(hass: HomeAssistant) -> None
         translation_placeholders={"data": "core", "error": "503"},
     )
     assert str(failed) == "Error fetching Garmin Connect core data: 503"
+
+
+# Shape from a live dailySleepData response (values shortened).
+_RAW_SLEEP = {
+    "dailySleepDTO": {
+        "sleepStartTimestampGMT": 1792206000000,
+        "sleepEndTimestampGMT": 1792231200000,
+    },
+    "wellnessEpochSPO2DataDTOList": [
+        {"epochTimestamp": "2026-10-17T03:00:00.0", "spo2Reading": 95, "readingConfidence": 3},
+        {"epochTimestamp": "2026-10-17T03:01:00.0", "spo2Reading": 82},
+        {"epochTimestamp": "2026-10-17T03:02:00.0", "spo2Reading": -1},
+        {"epochTimestamp": "2026-10-17T03:03:00.0", "spo2Reading": None},
+        {"epochTimestamp": "not a time", "spo2Reading": 96},
+    ],
+    "sleepHeartRate": [
+        {"startGMT": 1792206000000, "value": 54},
+        {"startGMT": 1792206120000, "value": -1},
+    ],
+    "wellnessEpochRespirationDataDTOList": [
+        {"startTimeGMT": 1792206000000, "respirationValue": 13.0},
+        {"startTimeGMT": 1792206060000, "respirationValue": -2.0},
+    ],
+    "sleepMovement": [
+        {
+            "startGMT": "2026-10-17T03:00:00.0",
+            "endGMT": "2026-10-17T03:01:00.0",
+            "activityLevel": 0.0,
+        },
+        {
+            "startGMT": "2026-10-17T03:01:00.0",
+            "endGMT": "2026-10-17T03:02:00.0",
+            "activityLevel": 1.4,
+        },
+    ],
+    "sleepLevels": [
+        {
+            "startGMT": "2026-10-17T03:00:00.0",
+            "endGMT": "2026-10-17T03:30:00.0",
+            "activityLevel": 0.0,
+        },
+        {
+            "startGMT": "2026-10-17T03:30:00.0",
+            "endGMT": "2026-10-17T04:00:00.0",
+            "activityLevel": 2.0,
+        },
+        {
+            "startGMT": "2026-10-17T04:00:00.0",
+            "endGMT": "2026-10-17T04:05:00.0",
+            "activityLevel": 9.0,
+        },
+    ],
+    "sleepRestlessMoments": [{"startGMT": 1792206060000, "value": 1}],
+}
+
+
+def test_summarize_sleep_maps_series() -> None:
+    out = summarize_sleep(_RAW_SLEEP)
+    assert out["sleep_start"] == "2026-10-17T03:00:00+00:00"
+    assert out["sleep_end"] == "2026-10-17T10:00:00+00:00"
+    assert out["spo2"] == [
+        {"time": "2026-10-17T03:00:00+00:00", "value": 95, "confidence": 3},
+        {"time": "2026-10-17T03:01:00+00:00", "value": 82},
+    ]
+    assert out["heart_rate"] == [{"time": "2026-10-17T03:00:00+00:00", "value": 54}]
+    assert out["respiration"] == [{"time": "2026-10-17T03:00:00+00:00", "value": 13.0}]
+    assert out["movement"] == [
+        {"start": "2026-10-17T03:00:00+00:00", "end": "2026-10-17T03:01:00+00:00", "level": 0.0},
+        {"start": "2026-10-17T03:01:00+00:00", "end": "2026-10-17T03:02:00+00:00", "level": 1.4},
+    ]
+    assert out["stages"] == [
+        {"start": "2026-10-17T03:00:00+00:00", "end": "2026-10-17T03:30:00+00:00", "stage": "deep"},
+        {"start": "2026-10-17T03:30:00+00:00", "end": "2026-10-17T04:00:00+00:00", "stage": "rem"},
+    ]
+    assert out["restless_moments"] == [{"time": "2026-10-17T03:01:00+00:00", "value": 1}]
+
+
+def test_summarize_sleep_without_a_night() -> None:
+    assert summarize_sleep({}) == {
+        "sleep_start": None,
+        "sleep_end": None,
+        "spo2": [],
+        "heart_rate": [],
+        "respiration": [],
+        "movement": [],
+        "stages": [],
+        "restless_moments": [],
+    }
+
+
+def test_summarize_sleep_ignores_malformed_lists() -> None:
+    out = summarize_sleep({"sleepHeartRate": "x", "wellnessEpochSPO2DataDTOList": [None, 5]})
+    assert out["heart_rate"] == []
+    assert out["spo2"] == []
