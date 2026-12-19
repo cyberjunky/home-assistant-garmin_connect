@@ -676,3 +676,34 @@ def test_summarize_sleep_ignores_malformed_lists() -> None:
     out = summarize_sleep({"sleepHeartRate": "x", "wellnessEpochSPO2DataDTOList": [None, 5]})
     assert out["heart_rate"] == []
     assert out["spo2"] == []
+
+
+def test_summarize_sleep_drops_out_of_range_times() -> None:
+    """A timestamp datetime can't represent drops that sample, not the night."""
+    out = summarize_sleep(
+        {
+            "dailySleepDTO": {"sleepStartTimestampGMT": 1e20},
+            "sleepHeartRate": [
+                {"startGMT": 1e20, "value": 60},
+                {"startGMT": 1792206000000, "value": 54},
+            ],
+        }
+    )
+    assert out["sleep_start"] is None
+    assert out["heart_rate"] == [{"time": "2026-10-17T03:00:00+00:00", "value": 54}]
+
+
+def test_summarize_sleep_drops_non_integer_stage_codes() -> None:
+    """Stage codes aren't truncated: 1.5 is no stage, not light sleep."""
+    span = {"startGMT": "2026-10-17T03:00:00.0", "endGMT": "2026-10-17T03:30:00.0"}
+    out = summarize_sleep(
+        {
+            "sleepLevels": [
+                {**span, "activityLevel": 1.5},
+                {**span, "activityLevel": 3.0},
+            ]
+        }
+    )
+    assert out["stages"] == [
+        {"start": "2026-10-17T03:00:00+00:00", "end": "2026-10-17T03:30:00+00:00", "stage": "awake"}
+    ]

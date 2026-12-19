@@ -245,7 +245,10 @@ def _time_from_ms(value: Any) -> str | None:
     """Return a Garmin epoch-ms GMT timestamp as ISO 8601 UTC."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
-    return datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()
+    except OverflowError, OSError, ValueError:
+        return None
 
 
 def _time_from_text(value: Any) -> str | None:
@@ -313,7 +316,12 @@ def summarize_sleep(raw: dict[str, Any]) -> dict[str, Any]:
         start = _time_from_text(item.get("startGMT"))
         end = _time_from_text(item.get("endGMT"))
         level = _number(item.get("activityLevel"))
-        stage = _SLEEP_STAGES.get(int(level)) if level is not None else None
+        # Stage codes are whole numbers; anything else isn't a stage.
+        stage = (
+            _SLEEP_STAGES.get(int(level))
+            if level is not None and float(level).is_integer()
+            else None
+        )
         if start is not None and end is not None and stage is not None:
             stages.append({"start": start, "end": end, "stage": stage})
 
