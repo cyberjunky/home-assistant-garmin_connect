@@ -1,0 +1,5 @@
+// The rules are shared by all integrations, see the file this refers to
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["github>cyberjunky/home-assistant-apps//.github/renovate-integrations.json5"],
+}
