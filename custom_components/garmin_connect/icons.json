@@ -16,6 +16,7 @@
     "delete_workout": { "service": "mdi:clipboard-remove-outline" },
     "schedule_workout": { "service": "mdi:calendar-plus" },
     "unschedule_workout": { "service": "mdi:calendar-remove" },
+    "get_workout": { "service": "mdi:clipboard-text-outline" },
     "get_day_summary": { "service": "mdi:calendar-today" }
   },
   "entity": {

@@ -758,6 +758,14 @@
         "schedule_id": { "name": "ID wpisu w kalendarzu", "description": "ID wpisu w kalendarzu (schedule_id z schedule_workout lub id zaplanowanego treningu)." }
       }
     },
+    "get_workout": {
+      "name": "Pobierz trening",
+      "description": "Zwróć pełną definicję treningu z biblioteki, np. aby ją zmienić i przekazać do update_workout.",
+      "fields": {
+        "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, do której konta należy trening." },
+        "workout_id": { "name": "ID treningu", "description": "ID treningu Garmin." }
+      }
+    },
     "add_body_composition": {
       "name": "Dodaj skład ciała",
       "description": "Dodaj pomiary składu ciała do Garmin Connect.",
@@ -1007,6 +1015,7 @@
     "delete_workout_failed": { "message": "Nie udało się usunąć treningu: {error}" },
     "schedule_workout_failed": { "message": "Nie udało się zaplanować treningu: {error}" },
     "unschedule_workout_failed": { "message": "Nie udało się usunąć treningu z kalendarza: {error}" },
+    "get_workout_failed": { "message": "Nie udało się pobrać treningu: {error}" },
     "add_body_composition_failed": {
       "message": "Nie udało się dodać składu ciała: {error}"
     },

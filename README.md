@@ -680,6 +680,7 @@ Create, change and schedule structured workouts so they show up on your watch. T
 | `garmin_connect.delete_workout` | `workout_id` (also removes its calendar entries) | – |
 | `garmin_connect.schedule_workout` | `workout_id`, `date` | `schedule_id`, `workout_id`, `date` |
 | `garmin_connect.unschedule_workout` | `schedule_id` (keeps the workout) | – |
+| `garmin_connect.get_workout` | `workout_id` (response only) | `workout_id`, `found`, `workout` (complete JSON; `found: false` and `workout: null` when Garmin returns no workout, e.g. it was deleted) |
 
 All take an optional `entity_id` to pick the account.
 
@@ -702,6 +703,21 @@ data:
             targetType: { workoutTargetTypeId: 4, workoutTargetTypeKey: heart.rate.zone }
             zoneNumber: 2
 response_variable: created
+```
+
+`update_workout` replaces the whole definition, so read the workout first and change only what you need:
+
+```yaml
+- action: garmin_connect.get_workout
+  data:
+    workout_id: 1234567890
+  response_variable: current
+- if: "{{ current.found }}"
+  then:
+    - action: garmin_connect.update_workout
+      data:
+        workout_id: 1234567890
+        workout: "{{ dict(current.workout, workoutName='Easy 40 min') }}"
 ```
 
 ## Automation Examples

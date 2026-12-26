@@ -372,6 +372,14 @@
         "schedule_id": { "name": "Kalendereintrags-ID", "description": "ID des Kalendereintrags (schedule_id aus schedule_workout oder die id eines geplanten Trainings)." }
       }
     },
+    "get_workout": {
+      "name": "Training abrufen",
+      "description": "Die vollständige Definition eines Trainings aus der Bibliothek zurückgeben, z. B. um sie zu ändern und an update_workout zu übergeben.",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect-Entität", "description": "Optionale Garmin Connect-Entität, deren Konto das Training gehört." },
+        "workout_id": { "name": "Trainings-ID", "description": "Garmin-Trainings-ID." }
+      }
+    },
     "add_body_composition": {
       "name": "Körperzusammensetzung hinzufügen",
       "description": "Fügt Werte zur Körperzusammensetzung in Garmin Connect hinzu.",
@@ -486,6 +494,7 @@
     "delete_workout_failed": { "message": "Training konnte nicht gelöscht werden: {error}" },
     "schedule_workout_failed": { "message": "Training konnte nicht eingeplant werden: {error}" },
     "unschedule_workout_failed": { "message": "Training konnte nicht ausgeplant werden: {error}" },
+    "get_workout_failed": { "message": "Training konnte nicht abgerufen werden: {error}" },
     "add_body_composition_failed": { "message": "Körperzusammensetzung konnte nicht hinzugefügt werden: {error}" },
     "add_gear_to_activity_failed": { "message": "Ausrüstung konnte nicht zur Aktivität hinzugefügt werden: {error}" },
     "add_dog_to_activity_failed": { "message": "Hund konnte nicht zur Aktivität hinzugefügt werden: {error}" },

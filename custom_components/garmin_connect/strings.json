@@ -400,6 +400,14 @@
         "schedule_id": { "name": "Schedule ID", "description": "Calendar entry ID (schedule_id from schedule_workout, or the id of a scheduled workout)." }
       }
     },
+    "get_workout": {
+      "name": "Get workout",
+      "description": "Return a library workout's complete definition, e.g. to change it and pass it to update_workout.",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect entity", "description": "Optional Garmin Connect entity whose account owns the workout." },
+        "workout_id": { "name": "Workout ID", "description": "Garmin workout ID." }
+      }
+    },
     "add_blood_pressure": {
       "name": "Add blood pressure",
       "description": "Add a blood pressure measurement to Garmin Connect.",
@@ -507,7 +515,8 @@
     "update_workout_failed": { "message": "Failed to update workout: {error}" },
     "delete_workout_failed": { "message": "Failed to delete workout: {error}" },
     "schedule_workout_failed": { "message": "Failed to schedule workout: {error}" },
-    "unschedule_workout_failed": { "message": "Failed to unschedule workout: {error}" }
+    "unschedule_workout_failed": { "message": "Failed to unschedule workout: {error}" },
+    "get_workout_failed": { "message": "Failed to fetch workout: {error}" }
   },
   "issues": {
     "connect_plus_required": {
