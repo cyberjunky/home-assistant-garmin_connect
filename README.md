@@ -606,6 +606,35 @@ data:
 response_variable: day
 ```
 
+### garmin_connect.get_sleep_data
+
+Return the overnight series of the night that ends on a date (response only). The sleep sensors only carry the night's totals; use this to chart Pulse Ox or heart rate minute by minute, or to keep each night's samples in a database. One API call; nothing is polled.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `entity_id` | No | Garmin Connect entity whose account to read |
+| `date` | Yes | Day the night ends on, e.g. `2026-10-17` |
+
+The response has `date`, `sleep_start` and `sleep_end`, and these lists (times in UTC, unmeasured samples dropped):
+
+| Key | Items | Notes |
+|-----|-------|-------|
+| `spo2` | `{time, value, confidence}` | Pulse Ox, one reading a minute while Pulse Ox sleep tracking is on; `confidence` when Garmin reports it |
+| `heart_rate` | `{time, value}` | Every 2 minutes |
+| `respiration` | `{time, value}` | Breaths per minute |
+| `movement` | `{start, end, level}` | One span a minute |
+| `stages` | `{start, end, stage}` | `deep`, `light`, `rem` or `awake` |
+| `restless_moments` | `{time, value}` | |
+
+`raw` holds Garmin's full sleep record.
+
+```yaml
+action: garmin_connect.get_sleep_data
+data:
+  date: "2026-10-17"
+response_variable: night
+```
+
 ### garmin_connect.add_nutrition_log
 
 Log a Quick Add nutrition entry to Garmin Connect. Requires a Connect+ subscription and initial nutrition setup in the Garmin Connect app.

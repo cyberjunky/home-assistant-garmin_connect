@@ -305,6 +305,14 @@
         "entity_id": { "name": "Entity", "description": "Optional Garmin Connect entity whose account to read." }
       }
     },
+    "get_sleep_data": {
+      "name": "Get sleep data",
+      "description": "Fetch the night's sleep record for any date from Garmin Connect and return its overnight series (Pulse Ox, heart rate, respiration, movement, sleep stages, restless moments).",
+      "fields": {
+        "date": { "name": "Date", "description": "The day the night ends on." },
+        "entity_id": { "name": "Entity", "description": "Optional Garmin Connect entity whose account to read." }
+      }
+    },
     "set_active_gear": {
       "name": "Set active gear",
       "description": "Set gear as active/default for an activity type.",
@@ -478,6 +486,7 @@
     "update_failed": { "message": "Error fetching Garmin Connect {data} data: {error}" },
     "update_timeout": { "message": "Garmin Connect {data} refresh exceeded {seconds} seconds" },
     "get_day_summary_failed": { "message": "Failed to fetch the day summary: {error}" },
+    "get_sleep_data_failed": { "message": "Failed to fetch the sleep data: {error}" },
     "add_blood_pressure_failed": { "message": "Failed to add blood pressure: {error}" },
     "add_hydration_failed": { "message": "Failed to log hydration: {error}" },
     "add_nutrition_failed": { "message": "Failed to log nutrition: {error}" },

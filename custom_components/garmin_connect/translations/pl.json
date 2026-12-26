@@ -959,6 +959,14 @@
         "date": { "name": "Data", "description": "Dzień do pobrania." },
         "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, z której konta odczytać dane." }
       }
+    },
+    "get_sleep_data": {
+      "name": "Pobierz dane snu",
+      "description": "Pobiera z Garmin Connect zapis snu dla dowolnej daty i zwraca jego przebiegi z nocy (pulsoksymetr, tętno, oddech, ruch, fazy snu, niespokojne momenty).",
+      "fields": {
+        "date": { "name": "Data", "description": "Dzień, w którym kończy się noc." },
+        "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, z której konta odczytać dane." }
+      }
     }
   },
   "exceptions": {
@@ -1050,7 +1058,8 @@
     "upload_activity_failed": {
       "message": "Nie udało się przesłać aktywności: {error}"
     },
-    "get_day_summary_failed": { "message": "Nie udało się pobrać podsumowania dnia: {error}" }
+    "get_day_summary_failed": { "message": "Nie udało się pobrać podsumowania dnia: {error}" },
+    "get_sleep_data_failed": { "message": "Nie udało się pobrać danych snu: {error}" }
   },
   "issues": {
     "connect_plus_required": {

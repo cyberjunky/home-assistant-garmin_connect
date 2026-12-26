@@ -470,6 +470,14 @@
         "date": { "name": "Datum", "description": "Der abzurufende Tag." },
         "entity_id": { "name": "Garmin Connect-Entität", "description": "Optionale Garmin Connect-Entität, deren Konto gelesen wird." }
       }
+    },
+    "get_sleep_data": {
+      "name": "Schlafdaten abrufen",
+      "description": "Ruft die Schlafaufzeichnung einer Nacht für ein beliebiges Datum von Garmin Connect ab und gibt ihre Nachtverläufe zurück (Pulsoximeter, Herzfrequenz, Atmung, Bewegung, Schlafphasen, unruhige Momente).",
+      "fields": {
+        "date": { "name": "Datum", "description": "Der Tag, an dem die Nacht endet." },
+        "entity_id": { "name": "Garmin Connect-Entität", "description": "Optionale Garmin Connect-Entität, deren Konto gelesen wird." }
+      }
     }
   },
   "exceptions": {
@@ -507,7 +515,8 @@
     "set_active_gear_failed": { "message": "Aktive Ausrüstung konnte nicht festgelegt werden: {error}" },
     "unsupported_file_format": { "message": "Nicht unterstützte Aktivitätsdatei {file_path}. Unterstützte Formate: {formats}" },
     "upload_activity_failed": { "message": "Aktivität konnte nicht hochgeladen werden: {error}" },
-    "get_day_summary_failed": { "message": "Tageszusammenfassung konnte nicht abgerufen werden: {error}" }
+    "get_day_summary_failed": { "message": "Tageszusammenfassung konnte nicht abgerufen werden: {error}" },
+    "get_sleep_data_failed": { "message": "Schlafdaten konnten nicht abgerufen werden: {error}" }
   },
   "issues": {
     "connect_plus_required": {

@@ -642,3 +642,20 @@ get_day_summary:
         entity:
           integration: garmin_connect
           domain: sensor
+get_sleep_data:
+  name: Get sleep data
+  description: Fetch the night's sleep record for any date from Garmin Connect and return its overnight series (Pulse Ox, heart rate, respiration, movement, sleep stages, restless moments).
+  fields:
+    date:
+      name: Date
+      description: The day the night ends on.
+      required: true
+      selector:
+        date:
+    entity_id:
+      name: Entity
+      description: Optional Garmin Connect entity whose account to read.
+      selector:
+        entity:
+          integration: garmin_connect
+          domain: sensor
