@@ -1,7 +1,7 @@
 """Fixtures for Garmin Connect tests."""
 
 from collections.abc import Generator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -606,7 +606,7 @@ def mock_nutrition_data() -> dict:
 def mock_move_iq_data() -> dict:
     """Sample data for MoveIQCoordinator (fetch_move_iq_data output)."""
     ride = {
-        "calendarDate": "2026-07-05",
+        "calendarDate": date(2026, 7, 5),
         "activityType": "cycling",
         "activitySubType": None,
         "startTime": datetime(2026, 7, 5, 16, 25, tzinfo=UTC),
@@ -614,7 +614,7 @@ def mock_move_iq_data() -> dict:
         "durationMinutes": 17,
     }
     walk = {
-        "calendarDate": "2026-07-05",
+        "calendarDate": date(2026, 7, 5),
         "activityType": "walking",
         "activitySubType": None,
         "startTime": datetime(2026, 7, 5, 10, 0, tzinfo=UTC),
@@ -622,7 +622,7 @@ def mock_move_iq_data() -> dict:
         "durationMinutes": 31,
     }
     run = {
-        "calendarDate": "2026-07-03",
+        "calendarDate": date(2026, 7, 3),
         "activityType": "running",
         "activitySubType": None,
         "startTime": datetime(2026, 7, 3, 6, 0, tzinfo=UTC),
@@ -679,8 +679,6 @@ async def init_integration(
     mock_client: MagicMock,
 ) -> MockConfigEntry:
     """Set up the integration through Home Assistant with a mocked ha-garmin client."""
-    from datetime import date
-
     mock_client.today.return_value = date(2026, 1, 15)
     mock_client.get_daily_summary = AsyncMock(return_value={})
     mock_config_entry.add_to_hass(hass)
