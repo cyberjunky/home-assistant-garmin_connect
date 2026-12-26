@@ -9,7 +9,7 @@ import asyncio
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from ha_garmin import GarminAuth, GarminClient
@@ -18,6 +18,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -55,6 +56,7 @@ class GarminConnectCoordinators:
     blood_pressure: BloodPressureCoordinator
     menstrual: MenstrualCoordinator
     nutrition: NutritionCoordinator
+    move_iq: MoveIQCoordinator
     is_cn: bool = False
     """China region the client was built for; a change needs a reload."""
 
@@ -70,6 +72,7 @@ class GarminConnectCoordinators:
             self.blood_pressure,
             self.menstrual,
             self.nutrition,
+            self.move_iq,
         )
 
 
@@ -466,3 +469,44 @@ class NutritionCoordinator(BaseGarminCoordinator):
 
 
 type GarminConnectConfigEntry = ConfigEntry[GarminConnectCoordinators]
+
+
+def move_iq_reset_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, str]]:
+    """Store the Move IQ reset timestamp for one Garmin account."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.move_iq_reset", atomic_writes=True)
+
+
+class MoveIQCoordinator(BaseGarminCoordinator):
+    """Coordinator for Move IQ events: activities the watch detects on its own.
+
+    ~6 sensors, disabled by default: only polled while one is enabled.
+    """
+
+    data_name = "move_iq"
+
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, client: GarminClient, auth: GarminAuth
+    ) -> None:
+        """Initialize the coordinator and its reset store."""
+        super().__init__(hass, entry, client, auth)
+        self._reset_store = move_iq_reset_store(hass, entry.entry_id)
+
+    async def _fetch(self) -> dict[str, Any]:
+        """Fetch the last 7 days of Move IQ events and their daily reset time."""
+        day_start: datetime | None
+        if self.data is None:
+            saved = await self._reset_store.async_load()
+            day_start = dt_util.parse_datetime(saved["day_start"]) if saved else None
+        else:
+            day_start = self.data["moveIqDayStart"]
+
+        now = self.client.now()
+        target_date = now.date()
+        data = await self.client.fetch_move_iq_data(target_date)
+
+        # Local midnight encodes both the Garmin date and the offset first
+        # used for that date. Retain it even if the offset changes on reload.
+        if day_start is None or day_start.date() != target_date:
+            day_start = datetime.combine(target_date, time.min, tzinfo=now.tzinfo)
+            await self._reset_store.async_save({"day_start": day_start.isoformat()})
+        return {**data, "moveIqDayStart": day_start}

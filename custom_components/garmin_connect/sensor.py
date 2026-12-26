@@ -66,6 +66,7 @@ class CoordinatorType(StrEnum):
     BLOOD_PRESSURE = "blood_pressure"
     MENSTRUAL = "menstrual"
     NUTRITION = "nutrition"
+    MOVE_IQ = "move_iq"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -93,9 +94,9 @@ class GarminConnectSensorEntityDescription(SensorEntityDescription):
     daily_total: bool = False
     """A total for the current day that can also go down (e.g. a deleted meal).
 
-    Uses state class TOTAL with last_reset at local midnight: TOTAL_INCREASING
-    would read any drop of more than 10% as a meter reset and add the whole new
-    value to the long-term sum again.
+    Uses state class TOTAL with last_reset at the start of the data's day.
+    TOTAL_INCREASING would read any drop of more than 10% as a meter reset and
+    add the whole new value to the long-term sum again.
     """
 
 
@@ -2286,6 +2287,94 @@ NUTRITION_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
 )
 
 
+# ── MOVE IQ coordinator sensors ───────────────────────────────────────────────
+# Data from ha_garmin.fetch_move_iq_data(): walks, runs and rides the watch
+# detects on its own. They are not saved activities, so the activity sensors
+# never see them. Disabled by default: the coordinator is only polled while
+# one is enabled. Daily totals keep long-term statistics, so weekly, monthly
+# and yearly figures come from the statistics cards.
+
+
+def _move_iq_type_minutes(data: dict[str, Any], activity_type: str) -> int:
+    """Minutes of one Move IQ activity type today (0 when none was detected)."""
+    by_type = (data.get("moveIqToday") or {}).get("byType") or {}
+    return int((by_type.get(activity_type) or {}).get("minutes", 0))
+
+
+def _move_iq_type_sensor(activity_type: str) -> GarminConnectSensorEntityDescription:
+    return GarminConnectSensorEntityDescription(
+        key=f"moveIq{activity_type.capitalize()}MinutesToday",
+        translation_key=f"move_iq_{activity_type}_minutes_today",
+        coordinator_type=CoordinatorType.MOVE_IQ,
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.TOTAL,
+        daily_total=True,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: _move_iq_type_minutes(data, activity_type),
+        attributes_fn=lambda data: {
+            "events": ((data.get("moveIqToday") or {}).get("byType") or {})
+            .get(activity_type, {})
+            .get("count", 0)
+        },
+    )
+
+
+MOVE_IQ_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
+    GarminConnectSensorEntityDescription(
+        key="moveIqMinutesToday",
+        translation_key="move_iq_minutes_today",
+        coordinator_type=CoordinatorType.MOVE_IQ,
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.TOTAL,
+        daily_total=True,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: (data.get("moveIqToday") or {}).get("minutes"),
+        attributes_fn=lambda data: {
+            "by_type": (data.get("moveIqToday") or {}).get("byType") or {},
+            "last_7_days": data.get("moveIqLast7Days") or {},
+        },
+    ),
+    GarminConnectSensorEntityDescription(
+        key="moveIqEventsToday",
+        translation_key="move_iq_events_today",
+        coordinator_type=CoordinatorType.MOVE_IQ,
+        state_class=SensorStateClass.TOTAL,
+        daily_total=True,
+        native_unit_of_measurement="events",
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: (data.get("moveIqToday") or {}).get("count"),
+    ),
+    _move_iq_type_sensor("walking"),
+    _move_iq_type_sensor("running"),
+    _move_iq_type_sensor("cycling"),
+    GarminConnectSensorEntityDescription(
+        key="lastMoveIqEvent",
+        translation_key="last_move_iq_event",
+        coordinator_type=CoordinatorType.MOVE_IQ,
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: (data.get("lastMoveIqEvent") or {}).get("startTime"),
+        attributes_fn=lambda data: {
+            **(
+                {
+                    "activity_type": last.get("activityType"),
+                    "activity_sub_type": last.get("activitySubType"),
+                    "end_time": last.get("endTime"),
+                    "duration_minutes": last.get("durationMinutes"),
+                }
+                if (last := data.get("lastMoveIqEvent"))
+                else {}
+            ),
+            "recent_events": data.get("moveIqEvents") or [],
+        },
+    ),
+)
+
+
 # ── Map coordinator type → (descriptions, coordinator instance attr) ──────────
 
 _COORDINATOR_SENSOR_MAP: tuple[
@@ -2300,6 +2389,7 @@ _COORDINATOR_SENSOR_MAP: tuple[
     (CoordinatorType.BLOOD_PRESSURE, BLOOD_PRESSURE_SENSORS),
     (CoordinatorType.MENSTRUAL, MENSTRUAL_CYCLE_SENSORS),
     (CoordinatorType.NUTRITION, NUTRITION_SENSORS),
+    (CoordinatorType.MOVE_IQ, MOVE_IQ_SENSORS),
 )
 
 _COORDINATOR_ATTR: dict[CoordinatorType, str] = {
@@ -2312,6 +2402,7 @@ _COORDINATOR_ATTR: dict[CoordinatorType, str] = {
     CoordinatorType.BLOOD_PRESSURE: "blood_pressure",
     CoordinatorType.MENSTRUAL: "menstrual",
     CoordinatorType.NUTRITION: "nutrition",
+    CoordinatorType.MOVE_IQ: "move_iq",
 }
 
 
@@ -2537,10 +2628,18 @@ class GarminConnectSensor(CoordinatorEntity[BaseGarminCoordinator], RestoreSenso
     # hard 16 KiB attribute cap, which makes it drop the entity's attributes wholesale.
     # The overnight stress samples are smaller but would be copied into every recorded
     # row. The workout lists (last 10 workouts, two months of scheduled ones) and a
-    # workout's full step tree can pass the cap the same way. Keep them live-only for
+    # workout's full step tree can pass the cap the same way, and a week of Move IQ
+    # events would be copied into every row. Keep them live-only for
     # cards and templates; the rest still records.
     _unrecorded_attributes = frozenset(
-        {"polyline", "sleep_stress", "last_workouts", "upcoming", "workoutSteps"}
+        {
+            "polyline",
+            "sleep_stress",
+            "last_workouts",
+            "upcoming",
+            "workoutSteps",
+            "recent_events",
+        }
     )
 
     def __init__(
@@ -2614,10 +2713,13 @@ class GarminConnectSensor(CoordinatorEntity[BaseGarminCoordinator], RestoreSenso
 
     @property
     def last_reset(self) -> datetime.datetime | None:
-        """Daily totals restart at local midnight."""
-        if self.entity_description.daily_total:
-            return dt_util.start_of_local_day()
-        return None
+        """Return the start of the day represented by the total."""
+        if not self.entity_description.daily_total:
+            return None
+        if self.entity_description.coordinator_type is CoordinatorType.MOVE_IQ:
+            data = self.coordinator.data
+            return cast(datetime.datetime, data["moveIqDayStart"]) if data else None
+        return dt_util.start_of_local_day()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

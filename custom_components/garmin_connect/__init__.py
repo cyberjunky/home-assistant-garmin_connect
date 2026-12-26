@@ -38,10 +38,12 @@ from .coordinator import (
     GearCoordinator,
     GoalsCoordinator,
     MenstrualCoordinator,
+    MoveIQCoordinator,
     NutritionCoordinator,
     TrainingCoordinator,
     connect_plus_issue_id,
     lifetime_hidden_issue_id,
+    move_iq_reset_store,
 )
 from .services import async_setup_services
 
@@ -225,6 +227,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GarminConnectConfigEntry
         blood_pressure=BloodPressureCoordinator(hass, entry, client, auth),
         menstrual=MenstrualCoordinator(hass, entry, client, auth),
         nutrition=NutritionCoordinator(hass, entry, client, auth),
+        move_iq=MoveIQCoordinator(hass, entry, client, auth),
         is_cn=is_cn,
     )
 
@@ -266,7 +269,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: GarminConnectConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GarminConnectConfigEntry) -> None:
-    """Remove the entry's repair issues along with it."""
+    """Remove the entry's stored data and repair issues."""
+    await move_iq_reset_store(hass, entry.entry_id).async_remove()
     for issue_id in (
         connect_plus_issue_id(entry.entry_id),
         lifetime_hidden_issue_id(entry.entry_id),

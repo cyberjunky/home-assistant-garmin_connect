@@ -34,6 +34,7 @@ from custom_components.garmin_connect.coordinator import (
     GearCoordinator,
     GoalsCoordinator,
     MenstrualCoordinator,
+    MoveIQCoordinator,
     NutritionCoordinator,
     TrainingCoordinator,
 )
@@ -109,6 +110,7 @@ async def test_setup_and_unload(hass: HomeAssistant, init_integration: MockConfi
         BloodPressureCoordinator,
         MenstrualCoordinator,
         NutritionCoordinator,
+        MoveIQCoordinator,
     ]
     assert coordinators.is_cn is False
 
@@ -246,9 +248,10 @@ async def test_optional_refresh_does_not_block_startup(
 async def test_setup_skips_coordinators_without_listeners(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
 ) -> None:
-    """No enabled entity, no fetch: menstrual/nutrition stay idle, their peers refresh."""
+    """No enabled entity, no fetch: menstrual/nutrition/Move IQ stay idle, their peers refresh."""
     mock_client.fetch_menstrual_data.assert_not_awaited()
     mock_client.fetch_nutrition_data.assert_not_awaited()
+    mock_client.fetch_move_iq_data.assert_not_awaited()
     mock_client.fetch_training_data.assert_awaited_once()
     # No opt-in core sensor is enabled, so core only ran its first refresh.
     mock_client.fetch_core_data.assert_awaited_once_with(latest_heart_rate=False)
@@ -265,6 +268,7 @@ async def test_setup_refreshes_core_for_opt_in_sensors(
     mock_client.fetch_core_data.assert_awaited_with(latest_heart_rate=True)
     mock_client.fetch_menstrual_data.assert_awaited_once()
     mock_client.fetch_nutrition_data.assert_awaited_once()
+    mock_client.fetch_move_iq_data.assert_awaited_once()
     mock_client.fetch_goals_data.assert_awaited_once_with(lifetime_totals=True)
 
 
