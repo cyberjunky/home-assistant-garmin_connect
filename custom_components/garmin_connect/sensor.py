@@ -40,8 +40,10 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import (
+    BODY_BATTERY_CONTEXT,
     LATEST_HEART_RATE_CONTEXT,
     LIFETIME_CONTEXT,
+    SOLAR_CONTEXT,
     YESTERDAY_CONTEXT,
     BaseGarminCoordinator,
     GarminConnectConfigEntry,
@@ -614,13 +616,31 @@ SLEEP_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
     ),
 )
 
+
+def _body_battery_attributes(data: dict[str, Any]) -> dict[str, Any]:
+    """Garmin's level and feedback keys for the Body Battery, plus the day's samples."""
+    attributes: dict[str, Any] = {}
+    if event := data.get("bodyBatteryDynamicFeedbackEvent"):
+        attributes = {
+            "level": _enum_slug(event.get("bodyBatteryLevel")),
+            "feedback": event.get("feedbackShortType"),
+            "feedback_long": event.get("feedbackLongType"),
+            "feedback_timestamp": event.get("eventTimestamp"),
+        }
+    if samples := data.get("bodyBatteryTimeline"):
+        attributes["timeline"] = samples
+    return attributes
+
+
 # Body Battery Sensors
 BODY_BATTERY_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
     GarminConnectSensorEntityDescription(
         key="bodyBatteryMostRecentValue",
         translation_key="body_battery_most_recent",
+        coordinator_context=BODY_BATTERY_CONTEXT,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
+        attributes_fn=_body_battery_attributes,
     ),
     GarminConnectSensorEntityDescription(
         key="bodyBatteryHighestValue",
@@ -1816,6 +1836,7 @@ GEAR_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
         key="solarIntensity",
         translation_key="solar_intensity",
         coordinator_type=CoordinatorType.GEAR,
+        coordinator_context=SOLAR_CONTEXT,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: next(
@@ -1832,6 +1853,7 @@ GEAR_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
         key="avgSolarUtilization",
         translation_key="avg_solar_intensity",
         coordinator_type=CoordinatorType.GEAR,
+        coordinator_context=SOLAR_CONTEXT,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: next(
@@ -1848,6 +1870,7 @@ GEAR_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
         key="totalActivityTimeGainMinutes",
         translation_key="solar_time_gained",
         coordinator_type=CoordinatorType.GEAR,
+        coordinator_context=SOLAR_CONTEXT,
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -2535,12 +2558,19 @@ class GarminConnectSensor(CoordinatorEntity[BaseGarminCoordinator], RestoreSenso
     _attr_has_entity_name = True
     # The lastActivityRoute polyline is a full GPS track and blows past the recorder's
     # hard 16 KiB attribute cap, which makes it drop the entity's attributes wholesale.
-    # The overnight stress samples are smaller but would be copied into every recorded
-    # row. The workout lists (last 10 workouts, two months of scheduled ones) and a
+    # The Body Battery samples can too, late in the day. The overnight stress samples are
+    # smaller but would be copied into every recorded row. The workout lists (last 10 workouts, two months of scheduled ones) and a
     # workout's full step tree can pass the cap the same way. Keep them live-only for
     # cards and templates; the rest still records.
     _unrecorded_attributes = frozenset(
-        {"polyline", "sleep_stress", "last_workouts", "upcoming", "workoutSteps"}
+        {
+            "polyline",
+            "sleep_stress",
+            "timeline",
+            "last_workouts",
+            "upcoming",
+            "workoutSteps",
+        }
     )
 
     def __init__(

@@ -9,6 +9,7 @@
     "add_hydration": { "service": "mdi:cup-water" },
     "add_nutrition_log": { "service": "mdi:food-apple" },
     "add_gear_to_activity": { "service": "mdi:plus-box" },
+    "set_activity_name": { "service": "mdi:rename-box" },
     "add_dog_to_activity": { "service": "mdi:dog" },
     "remove_dog_from_activity": { "service": "mdi:dog-side-off" },
     "create_workout": { "service": "mdi:clipboard-plus-outline" },

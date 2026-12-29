@@ -130,7 +130,7 @@ async def second_account(
 async def test_setup_registers_all_services(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Setting up the integration registers all 17 actions."""
+    """Setting up the integration registers all 18 actions."""
     assert set(hass.services.async_services_for_domain(DOMAIN)) == {
         "set_active_gear",
         "add_body_composition",
@@ -139,6 +139,7 @@ async def test_setup_registers_all_services(
         "upload_activity",
         "download_activity",
         "add_gear_to_activity",
+        "set_activity_name",
         "add_dog_to_activity",
         "remove_dog_from_activity",
         "add_hydration",
@@ -379,6 +380,73 @@ async def test_gear_resolution_errors(
         await _call(hass, service, data)
     assert err.value.translation_key == translation_key
     getattr(mock_client, method).assert_not_awaited()
+
+
+# ── set_activity_name ────────────────────────────────────────────────────────
+
+
+async def test_set_activity_name(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """The name is passed on without surrounding whitespace."""
+    await _call(hass, "set_activity_name", {"activity_id": 12345.0, "name": " Progressive 8 km "})
+
+    mock_client.set_activity_name.assert_awaited_once_with(
+        activity_id=12345, name="Progressive 8 km"
+    )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"name": "Run"},
+        {"activity_id": 0, "name": "Run"},
+        {"activity_id": 12345},
+        {"activity_id": 12345, "name": "  "},
+    ],
+)
+async def test_set_activity_name_is_validated(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MagicMock,
+    data: dict[str, Any],
+) -> None:
+    """A missing ID or an empty name never reaches the library."""
+    with pytest.raises(vol.Invalid):
+        await _call(hass, "set_activity_name", data)
+    mock_client.set_activity_name.assert_not_awaited()
+
+
+async def test_set_activity_name_targets_the_account(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: MagicMock,
+    second_account: tuple[MockConfigEntry, MagicMock],
+) -> None:
+    """With two accounts, entity_id picks the one that owns the activity."""
+    entry, client = second_account
+    await _call(
+        hass,
+        "set_activity_name",
+        {
+            "activity_id": 12345,
+            "name": "Run",
+            "entity_id": _entity_id(hass, entry, "totalSteps"),
+        },
+    )
+    client.set_activity_name.assert_awaited_once_with(activity_id=12345, name="Run")
+    mock_client.set_activity_name.assert_not_awaited()
+
+
+async def test_set_activity_name_library_error_raises(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """Library errors surface as HomeAssistantError with the action's translation key."""
+    mock_client.set_activity_name.side_effect = ValueError("bad id")
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "set_activity_name", {"activity_id": 12345, "name": "Run"})
+    assert err.value.translation_key == "set_activity_name_failed"
 
 
 # ── add_dog_to_activity / remove_dog_from_activity ──────────────────────────

@@ -251,7 +251,9 @@ async def test_setup_skips_coordinators_without_listeners(
     mock_client.fetch_nutrition_data.assert_not_awaited()
     mock_client.fetch_training_data.assert_awaited_once()
     # No opt-in core sensor is enabled, so core only ran its first refresh.
-    mock_client.fetch_core_data.assert_awaited_once_with(latest_heart_rate=False)
+    mock_client.fetch_core_data.assert_awaited_once_with(
+        latest_heart_rate=False, body_battery_timeline=True
+    )
     mock_client.get_daily_summary.assert_not_awaited()
     mock_client.fetch_goals_data.assert_awaited_once_with(lifetime_totals=False)
 
@@ -262,7 +264,9 @@ async def test_setup_refreshes_core_for_opt_in_sensors(
 ) -> None:
     """Core's first refresh ran without sensor contexts, so it is repeated once."""
     assert mock_client.fetch_core_data.await_count == 2
-    mock_client.fetch_core_data.assert_awaited_with(latest_heart_rate=True)
+    mock_client.fetch_core_data.assert_awaited_with(
+        latest_heart_rate=True, body_battery_timeline=True
+    )
     mock_client.fetch_menstrual_data.assert_awaited_once()
     mock_client.fetch_nutrition_data.assert_awaited_once()
     mock_client.fetch_goals_data.assert_awaited_once_with(lifetime_totals=True)
