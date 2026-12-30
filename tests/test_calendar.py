@@ -1,7 +1,10 @@
 """Tests for Garmin Connect calendar platform."""
 
 from datetime import UTC, date, datetime
+from typing import Any
 from unittest.mock import MagicMock
+
+import pytest
 
 from custom_components.garmin_connect.calendar import (
     GarminScheduledWorkoutsCalendar,
@@ -281,6 +284,31 @@ def test_calendar_event_property_considers_upcoming_events() -> None:
     event = calendar.event
     assert event is not None
     assert event.summary == "Parkrun"
+
+
+@pytest.mark.parametrize(
+    ("extra", "description"),
+    [
+        ({"estimatedDurationInSecs": 2400}, "Duration 40:00"),
+        ({"estimatedDurationInSecs": 5400.0}, "Duration 1:30:00"),
+        (
+            {
+                "estimatedDurationInSecs": 2400,
+                "workoutSteps": [{"stepType": "warmup", "endCondition": "lap.button"}],
+            },
+            "Duration 40:00\nWarm-up until lap press",
+        ),
+        ({"estimatedDurationInSecs": None}, "running"),
+        ({"estimatedDurationInSecs": 0}, "running"),
+    ],
+)
+def test_workout_description_has_the_duration(extra: dict[str, Any], description: str) -> None:
+    """The estimated duration comes first; without it the description is as before."""
+    event = _event_from_workout(
+        {"date": "2026-10-31", "title": "Threshold", "sportTypeKey": "running", **extra}
+    )
+    assert event is not None
+    assert event.description == description
 
 
 async def test_calendar_workout_description_lists_steps():

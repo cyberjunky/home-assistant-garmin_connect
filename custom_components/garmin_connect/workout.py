@@ -128,6 +128,12 @@ def step_summary(step: dict[str, Any]) -> str:
     return text
 
 
+def duration_summary(workout: dict[str, Any]) -> str | None:
+    """The workout's estimated duration, e.g. "Duration 40:00" (None when unknown)."""
+    seconds = _number(workout.get("estimatedDurationInSecs"))
+    return f"Duration {_clock(seconds)}" if seconds and seconds > 0 else None
+
+
 def steps_summary(workout: dict[str, Any]) -> list[str]:
     """Readable lines for a workout's workoutSteps (empty when it has none)."""
     return [step_summary(s) for s in workout.get("workoutSteps") or [] if isinstance(s, dict)]

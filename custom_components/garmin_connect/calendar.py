@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import ActivityCoordinator, GarminConnectConfigEntry
-from .workout import steps_summary
+from .workout import duration_summary, steps_summary
 
 # The activity coordinator does the polling; the calendar only reads its data.
 PARALLEL_UPDATES = 0
@@ -25,7 +25,7 @@ def _event_from_workout(workout: dict[str, Any]) -> CalendarEvent | None:
     Garmin only gives a date, not a time of day, so these are all-day
     events -- end is the day after start, matching the iCal/HA convention
     that an all-day event's end date is exclusive. When the workout carries
-    its steps (today's and the next one do), they're the description.
+    its duration and steps (today's and the next one do), they're the description.
     """
     workout_date = workout.get("date")
     if not workout_date:
@@ -34,11 +34,12 @@ def _event_from_workout(workout: dict[str, Any]) -> CalendarEvent | None:
         start = date.fromisoformat(workout_date)
     except ValueError:
         return None
+    lines = [line for line in (duration_summary(workout), *steps_summary(workout)) if line]
     return CalendarEvent(
         start=start,
         end=start + timedelta(days=1),
         summary=workout.get("title") or "Scheduled workout",
-        description="\n".join(steps_summary(workout)) or workout.get("sportTypeKey"),
+        description="\n".join(lines) or workout.get("sportTypeKey"),
         uid=str(workout["id"]) if workout.get("id") is not None else None,
     )
 
