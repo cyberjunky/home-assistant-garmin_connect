@@ -206,7 +206,7 @@ series:
 | Highest / Lowest | Daily peak and low |
 | Yesterday Highest / Lowest / Charged / Drained | Previous day's final Body Battery |
 
-The samples only reach Garmin when your watch syncs. They cost one extra request per watch sync, only while the Body Battery sensor is enabled. To draw today's curve with [apexcharts-card](https://github.com/RomRider/apexcharts-card):
+The samples only reach Garmin when your watch syncs. They cost one extra request per watch sync while the Body Battery sensor is enabled. With the sensor disabled, they are only requested once, when the integration starts or reloads. To draw today's curve with [apexcharts-card](https://github.com/RomRider/apexcharts-card):
 
 ```yaml
 type: custom:apexcharts-card

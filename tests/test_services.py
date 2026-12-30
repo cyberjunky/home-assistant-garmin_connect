@@ -394,6 +394,8 @@ async def test_set_activity_name(
     mock_client.set_activity_name.assert_awaited_once_with(
         activity_id=12345, name="Progressive 8 km"
     )
+    # 12345.0 == 12345, so the assertion above does not catch a float.
+    assert type(mock_client.set_activity_name.await_args.kwargs["activity_id"]) is int
 
 
 @pytest.mark.parametrize(
