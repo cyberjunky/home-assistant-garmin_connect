@@ -445,6 +445,15 @@
         "entity_id": { "name": "Ausrüstungs-Sensor", "description": "Alternative zur Ausrüstungs-UUID — wähle eine Ausrüstungs-Sensor-Entität." }
       }
     },
+    "set_activity_name": {
+      "name": "Aktivität umbenennen",
+      "description": "Ändert den Namen einer Aktivität. Sonst ändert sich an der Aktivität nichts.",
+      "fields": {
+        "entity_id": { "name": "Garmin-Connect-Entität", "description": "Optionale Garmin-Connect-Entität, deren Konto die Aktivität gehört." },
+        "activity_id": { "name": "Aktivitäts-ID", "description": "Die ID der Aktivität." },
+        "name": { "name": "Name", "description": "Der neue Name der Aktivität." }
+      }
+    },
     "add_dog_to_activity": {
       "name": "Hund zu Aktivität hinzufügen",
       "description": "Fügt einer Aktivität einen oder mehrere Hunde hinzu. Bereits vorhandene Hunde bleiben erhalten.",
@@ -488,6 +497,7 @@
     "unschedule_workout_failed": { "message": "Training konnte nicht ausgeplant werden: {error}" },
     "add_body_composition_failed": { "message": "Körperzusammensetzung konnte nicht hinzugefügt werden: {error}" },
     "add_gear_to_activity_failed": { "message": "Ausrüstung konnte nicht zur Aktivität hinzugefügt werden: {error}" },
+    "set_activity_name_failed": { "message": "Aktivität konnte nicht umbenannt werden: {error}" },
     "add_dog_to_activity_failed": { "message": "Hund konnte nicht zur Aktivität hinzugefügt werden: {error}" },
     "remove_dog_from_activity_failed": { "message": "Hund konnte nicht aus der Aktivität entfernt werden: {error}" },
     "create_activity_failed": { "message": "Aktivität konnte nicht erstellt werden: {error}" },

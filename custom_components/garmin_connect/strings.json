@@ -453,6 +453,15 @@
         "entity_id": { "name": "Gear sensor entity", "description": "Alternative to gear_uuid — select a gear sensor entity." }
       }
     },
+    "set_activity_name": {
+      "name": "Rename activity",
+      "description": "Change the name of an activity. Nothing else on the activity changes.",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect entity", "description": "Optional Garmin Connect entity whose account owns the activity." },
+        "activity_id": { "name": "Activity ID", "description": "The ID of the activity." },
+        "name": { "name": "Name", "description": "The new name of the activity." }
+      }
+    },
     "add_dog_to_activity": {
       "name": "Add dog to activity",
       "description": "Add one or more dogs to an activity. Dogs already on the activity are kept.",
@@ -482,6 +491,7 @@
     "add_hydration_failed": { "message": "Failed to log hydration: {error}" },
     "add_body_composition_failed": { "message": "Failed to add body composition: {error}" },
     "add_gear_to_activity_failed": { "message": "Failed to add gear to activity: {error}" },
+    "set_activity_name_failed": { "message": "Failed to rename activity: {error}" },
     "add_dog_to_activity_failed": { "message": "Failed to add dog to activity: {error}" },
     "remove_dog_from_activity_failed": { "message": "Failed to remove dog from activity: {error}" },
     "create_activity_failed": { "message": "Failed to create activity: {error}" },

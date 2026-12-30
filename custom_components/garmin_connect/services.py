@@ -42,6 +42,7 @@ SERVICE_CREATE_ACTIVITY = "create_activity"
 SERVICE_UPLOAD_ACTIVITY = "upload_activity"
 SERVICE_DOWNLOAD_ACTIVITY = "download_activity"
 SERVICE_ADD_GEAR_TO_ACTIVITY = "add_gear_to_activity"
+SERVICE_SET_ACTIVITY_NAME = "set_activity_name"
 SERVICE_ADD_DOG_TO_ACTIVITY = "add_dog_to_activity"
 SERVICE_REMOVE_DOG_FROM_ACTIVITY = "remove_dog_from_activity"
 SERVICE_ADD_HYDRATION = "add_hydration"
@@ -214,6 +215,14 @@ ADD_GEAR_TO_ACTIVITY_SCHEMA = vol.Schema(
         vol.Required("activity_id"): _positive_id,
         vol.Optional("gear_uuid"): cv.string,
         vol.Optional("entity_id"): cv.entity_id,
+    }
+)
+
+SET_ACTIVITY_NAME_SCHEMA = vol.Schema(
+    {
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Required("activity_id"): _positive_id,
+        vol.Required("name"): vol.All(cv.string, vol.Strip, vol.Length(min=1)),
     }
 )
 
@@ -675,6 +684,21 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_placeholders={"error": str(err)},
             ) from err
 
+    async def handle_set_activity_name(call: ServiceCall) -> None:
+        """Handle set_activity_name service call."""
+        client = _get_client(hass, entity_id=call.data.get("entity_id"))
+        try:
+            await client.set_activity_name(
+                activity_id=call.data["activity_id"],
+                name=call.data["name"],
+            )
+        except _SERVICE_ERRORS as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_activity_name_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
     async def handle_add_dog_to_activity(call: ServiceCall) -> None:
         """Handle add_dog_to_activity service call."""
         client = _get_client(hass, entity_id=call.data.get("entity_id"))
@@ -909,6 +933,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_ADD_GEAR_TO_ACTIVITY,
         handle_add_gear_to_activity,
         schema=ADD_GEAR_TO_ACTIVITY_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_ACTIVITY_NAME,
+        handle_set_activity_name,
+        schema=SET_ACTIVITY_NAME_SCHEMA,
     )
     hass.services.async_register(
         DOMAIN,
