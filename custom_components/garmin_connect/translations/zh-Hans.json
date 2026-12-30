@@ -359,6 +359,14 @@
         "schedule_id": { "name": "安排 ID", "description": "日历条目 ID（schedule_workout 返回的 schedule_id，或计划训练的 id）。" }
       }
     },
+    "get_workout": {
+      "name": "获取训练",
+      "description": "返回训练库中某个训练的完整定义，例如修改后传给 update_workout。",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect 实体", "description": "可选的 Garmin Connect 实体，用于指定训练所属的账户。" },
+        "workout_id": { "name": "训练 ID", "description": "Garmin 训练 ID。" }
+      }
+    },
     "set_active_gear": {
       "name": "设置默认装备",
       "description": "将装备设置为某活动类型的默认装备。",
@@ -451,6 +459,15 @@
         "entity_id": { "name": "装备传感器实体", "description": "gear_uuid 的替代项 — 选择一个装备传感器实体。" }
       }
     },
+    "set_activity_name": {
+      "name": "重命名活动",
+      "description": "更改活动的名称。活动的其他内容不会改变。",
+      "fields": {
+        "entity_id": { "name": "Garmin Connect 实体", "description": "可选的 Garmin Connect 实体,其账户拥有该活动。" },
+        "activity_id": { "name": "活动 ID", "description": "活动的 ID。" },
+        "name": { "name": "名称", "description": "活动的新名称。" }
+      }
+    },
     "add_dog_to_activity": {
       "name": "为活动添加狗",
       "description": "将一只或多只狗添加到活动。活动上已有的狗会保留。",
@@ -476,6 +493,14 @@
         "date": { "name": "日期", "description": "要获取的日期。" },
         "entity_id": { "name": "Garmin Connect 实体", "description": "可选，指定要读取其账户的 Garmin Connect 实体。" }
       }
+    },
+    "get_sleep_data": {
+      "name": "获取睡眠数据",
+      "description": "从 Garmin Connect 获取任意日期的睡眠记录，并返回整夜的数据序列（脉搏血氧、心率、呼吸、体动、睡眠阶段、不安稳时刻）。",
+      "fields": {
+        "date": { "name": "日期", "description": "夜间睡眠结束的那一天。" },
+        "entity_id": { "name": "Garmin Connect 实体", "description": "可选，指定要读取其账户的 Garmin Connect 实体。" }
+      }
     }
   },
   "exceptions": {
@@ -485,6 +510,7 @@
     "delete_workout_failed": { "message": "删除训练失败：{error}" },
     "schedule_workout_failed": { "message": "安排训练失败：{error}" },
     "unschedule_workout_failed": { "message": "取消安排训练失败：{error}" },
+    "get_workout_failed": { "message": "获取训练失败：{error}" },
     "ambiguous_account": { "message": "已配置多个 Garmin Connect 账户。请提供 entity_id 以选择要使用的账户。" },
     "auth_failed": { "message": "Garmin Connect 身份验证失败：{error}" },
     "reauth_required": { "message": "{account} 的 Garmin Connect 凭据需要重新验证" },
@@ -494,6 +520,7 @@
     "add_hydration_failed": { "message": "记录饮水失败:{error}" },
     "add_body_composition_failed": { "message": "添加身体成分失败:{error}" },
     "add_gear_to_activity_failed": { "message": "为活动添加装备失败:{error}" },
+    "set_activity_name_failed": { "message": "重命名活动失败：{error}" },
     "add_dog_to_activity_failed": { "message": "为活动添加狗失败：{error}" },
     "remove_dog_from_activity_failed": { "message": "从活动中移除狗失败：{error}" },
     "create_activity_failed": { "message": "创建活动失败:{error}" },
@@ -513,7 +540,8 @@
     "unsupported_file_format": { "message": "不支持的活动文件 {file_path}。支持的格式:{formats}" },
     "upload_activity_failed": { "message": "上传活动失败:{error}" },
     "add_nutrition_failed": { "message": "记录营养失败:{error}" },
-    "get_day_summary_failed": { "message": "获取每日摘要失败：{error}" }
+    "get_day_summary_failed": { "message": "获取每日摘要失败：{error}" },
+    "get_sleep_data_failed": { "message": "获取睡眠数据失败：{error}" }
   },
   "issues": {
     "connect_plus_required": {

@@ -202,10 +202,33 @@ series:
 
 | Sensor | Description |
 |--------|-------------|
-| Body Battery | Current energy level (0–100) |
+| Body Battery | Current energy level (0–100); attributes `level`, `feedback`, `feedback_long` and `feedback_timestamp` (Garmin's own assessment), and `timeline` (today's samples as `[{time, value}]`, about every 3 minutes, not stored in history) |
 | Charged / Drained | Energy gained and spent |
 | Highest / Lowest | Daily peak and low |
 | Yesterday Highest / Lowest / Charged / Drained | Previous day's final Body Battery |
+
+The samples only reach Garmin when your watch syncs. They cost one extra request per watch sync while the Body Battery sensor is enabled. With the sensor disabled, they are only requested once, when the integration starts or reloads. To draw today's curve with [apexcharts-card](https://github.com/RomRider/apexcharts-card):
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Body Battery
+graph_span: 24h
+span:
+  start: day
+yaxis:
+  - min: 0
+    max: 100
+series:
+  - entity: sensor.garmin_connect_body_battery
+    name: Body Battery
+    type: area
+    data_generator: |
+      return (entity.attributes.timeline || []).map(
+        (p) => [new Date(p.time).getTime(), p.value]
+      );
+```
 
 ### Body Composition
 
@@ -277,6 +300,8 @@ series:
 | Solar Time Gained | Extra battery time gained from solar today (minutes), resets daily |
 | Devices | Number of registered Garmin devices, with per-device details and last used device as attributes |
 | Connected Sensors | Number of paired ANT+/BLE sensors (power meters, HR straps, etc.), with per-sensor id and battery status as attributes |
+
+> **Solar** data costs one request per device on every update, because Garmin is asked for each of them. Without a solar watch, disable the three solar sensors; with all of them disabled, solar data isn't fetched at all.
 
 > **Next alarm** only sees the alarms Garmin makes available through its API. For some devices that is not all of them: for the CIRQA, only the first two alarms in the Garmin Connect app's list (sorted by time of day) come through, so a later alarm can be missing ([#628](https://github.com/cyberjunky/home-assistant-garmin_connect/issues/628)). The integration can't read alarms Garmin doesn't provide.
 
@@ -633,6 +658,35 @@ data:
 response_variable: day
 ```
 
+### garmin_connect.get_sleep_data
+
+Return the overnight series of the night that ends on a date (response only). The sleep sensors only carry the night's totals; use this to chart Pulse Ox or heart rate minute by minute, or to keep each night's samples in a database. One API call; nothing is polled.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `entity_id` | No | Garmin Connect entity whose account to read |
+| `date` | Yes | Day the night ends on, e.g. `2026-10-17` |
+
+The response has `date`, `sleep_start` and `sleep_end`, and these lists (times in UTC, unmeasured samples dropped):
+
+| Key | Items | Notes |
+|-----|-------|-------|
+| `spo2` | `{time, value, confidence}` | Pulse Ox, one reading a minute while Pulse Ox sleep tracking is on; `confidence` when Garmin reports it |
+| `heart_rate` | `{time, value}` | Every 2 minutes |
+| `respiration` | `{time, value}` | Breaths per minute |
+| `movement` | `{start, end, level}` | One span a minute |
+| `stages` | `{start, end, stage}` | `deep`, `light`, `rem` or `awake` |
+| `restless_moments` | `{time, value}` | |
+
+`raw` holds Garmin's full sleep record.
+
+```yaml
+action: garmin_connect.get_sleep_data
+data:
+  date: "2026-10-17"
+response_variable: night
+```
+
 ### garmin_connect.add_nutrition_log
 
 Log a Quick Add nutrition entry to Garmin Connect. Requires a Connect+ subscription and initial nutrition setup in the Garmin Connect app.
@@ -677,6 +731,23 @@ data:
   entity_id: sensor.garmin_connect_my_running_shoes
 ```
 
+### garmin_connect.set_activity_name
+
+Rename an activity, for example after the workout you had scheduled for that day. Nothing else on the activity changes. The sensors show the new name after the next update.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `activity_id` | Yes | Activity ID (from last_activity sensor attributes) |
+| `name` | Yes | The new name |
+| `entity_id` | No | Any Garmin Connect entity, to pick the account when more than one is configured |
+
+```yaml
+action: garmin_connect.set_activity_name
+data:
+  activity_id: 12345678901
+  name: Progressive 8 km
+```
+
 ### garmin_connect.add_dog_to_activity / garmin_connect.remove_dog_from_activity
 
 Add dogs to an activity or remove them. Adding keeps the dogs already on the activity. Garmin does not expose dog names, only IDs; the Dogs sensor lists them.
@@ -707,6 +778,7 @@ Create, change and schedule structured workouts so they show up on your watch. T
 | `garmin_connect.delete_workout` | `workout_id` (also removes its calendar entries) | – |
 | `garmin_connect.schedule_workout` | `workout_id`, `date` | `schedule_id`, `workout_id`, `date` |
 | `garmin_connect.unschedule_workout` | `schedule_id` (keeps the workout) | – |
+| `garmin_connect.get_workout` | `workout_id` (response only) | `workout_id`, `found`, `workout` (complete JSON; `found: false` and `workout: null` when Garmin returns no workout, e.g. it was deleted) |
 
 All take an optional `entity_id` to pick the account.
 
@@ -729,6 +801,21 @@ data:
             targetType: { workoutTargetTypeId: 4, workoutTargetTypeKey: heart.rate.zone }
             zoneNumber: 2
 response_variable: created
+```
+
+`update_workout` replaces the whole definition, so read the workout first and change only what you need:
+
+```yaml
+- action: garmin_connect.get_workout
+  data:
+    workout_id: 1234567890
+  response_variable: current
+- if: "{{ current.found }}"
+  then:
+    - action: garmin_connect.update_workout
+      data:
+        workout_id: 1234567890
+        workout: "{{ dict(current.workout, workoutName='Easy 40 min') }}"
 ```
 
 ## Automation Examples

@@ -49,8 +49,10 @@ from pytest_homeassistant.common import (
 
 from custom_components.garmin_connect.const import DOMAIN
 from custom_components.garmin_connect.coordinator import (
+    BODY_BATTERY_CONTEXT,
     LATEST_HEART_RATE_CONTEXT,
     LIFETIME_CONTEXT,
+    SOLAR_CONTEXT,
     YESTERDAY_CONTEXT,
 )
 from custom_components.garmin_connect.sensor import (
@@ -408,7 +410,9 @@ async def test_latest_heart_rate_sensor(
     assert desc.entity_registry_enabled_default is False
     assert desc.coordinator_context == LATEST_HEART_RATE_CONTEXT
     assert LATEST_HEART_RATE_CONTEXT in set(entry.runtime_data.core.async_contexts())
-    mock_client.fetch_core_data.assert_awaited_with(latest_heart_rate=True)
+    mock_client.fetch_core_data.assert_awaited_with(
+        latest_heart_rate=True, body_battery_timeline=True
+    )
 
     measured = datetime.datetime(2026, 10, 30, 5, 48, tzinfo=datetime.UTC)
     await _push(
@@ -856,6 +860,105 @@ async def test_avg_sleep_stress_samples(hass: HomeAssistant, entry: MockConfigEn
     state = _state(hass, "avgSleepStress")
     assert _extra(state) == {"sleep_stress": _SLEEP_STRESS}
     assert "sleep_stress" not in json.loads(_recorded_attributes(state))
+
+
+_BODY_BATTERY = [
+    {"time": datetime.datetime(2026, 1, 15, 0, 0, tzinfo=datetime.UTC), "value": 26},
+    {"time": datetime.datetime(2026, 1, 15, 0, 3, tzinfo=datetime.UTC), "value": 27},
+]
+_FEEDBACK_TIME = datetime.datetime(2026, 1, 15, 10, 0, tzinfo=datetime.UTC)
+
+
+@pytest.mark.parametrize(
+    "garmin_data",
+    [
+        {
+            "core": {
+                "bodyBatteryMostRecentValue": 27,
+                "bodyBatteryDynamicFeedbackEvent": {
+                    "eventTimestamp": _FEEDBACK_TIME,
+                    "bodyBatteryLevel": "MODERATE",
+                    "feedbackShortType": "DAY_RECOVERING",
+                    "feedbackLongType": "DAY_RECOVERING_AND_INACTIVE",
+                },
+                "bodyBatteryTimeline": _BODY_BATTERY,
+            }
+        }
+    ],
+    indirect=True,
+)
+async def test_body_battery_attributes(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Garmin's feedback is recorded with the level; the day's samples are live-only."""
+    state = _state(hass, "bodyBatteryMostRecentValue")
+    assert state.state == "27"
+    assert _extra(state) == {
+        "level": "moderate",
+        "feedback": "DAY_RECOVERING",
+        "feedback_long": "DAY_RECOVERING_AND_INACTIVE",
+        "feedback_timestamp": _FEEDBACK_TIME,
+        "timeline": _BODY_BATTERY,
+    }
+    recorded = json.loads(_recorded_attributes(state))
+    assert "timeline" not in recorded
+    assert recorded["level"] == "moderate"
+
+
+@pytest.mark.parametrize(
+    "garmin_data",
+    [
+        {
+            "core": {
+                "bodyBatteryMostRecentValue": 27,
+                "bodyBatteryDynamicFeedbackEvent": None,
+                "bodyBatteryTimeline": [],
+            }
+        }
+    ],
+    indirect=True,
+)
+async def test_body_battery_without_details(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """No feedback and no samples -> no attributes rather than a dict of Nones."""
+    assert _extra(_state(hass, "bodyBatteryMostRecentValue")) == {}
+
+
+async def _disable_and_reload(hass: HomeAssistant, entry: MockConfigEntry, *keys: str) -> None:
+    """Disable sensors by their description key and set the entry up again."""
+    registry = er.async_get(hass)
+    for key in keys:
+        registry.async_update_entity(
+            _entity_id(hass, key), disabled_by=er.RegistryEntryDisabler.USER
+        )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_body_battery_samples_not_polled_while_disabled(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """The samples cost a request per watch sync: polls skip it without the sensor."""
+    coordinator = entry.runtime_data.core
+    assert BODY_BATTERY_CONTEXT in set(coordinator.async_contexts())
+    await coordinator.async_refresh()
+    assert mock_client.fetch_core_data.await_args.kwargs["body_battery_timeline"] is True
+
+    await _disable_and_reload(hass, entry, "bodyBatteryMostRecentValue")
+    await entry.runtime_data.core.async_refresh()
+    assert mock_client.fetch_core_data.await_args.kwargs["body_battery_timeline"] is False
+
+
+async def test_solar_not_fetched_while_all_solar_sensors_disabled(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """Solar data costs a request per device; one enabled solar sensor is enough to need it."""
+    solar = [d.key for d in _all_descriptions() if d.coordinator_context == SOLAR_CONTEXT]
+    assert len(solar) == 3
+    assert mock_client.fetch_gear_data.await_args.kwargs["solar"] is True
+
+    await _disable_and_reload(hass, entry, *solar[:2])
+    assert mock_client.fetch_gear_data.await_args.kwargs["solar"] is True
+
+    await _disable_and_reload(hass, entry, solar[2])
+    assert mock_client.fetch_gear_data.await_args.kwargs["solar"] is False
 
 
 async def test_sleep_night_sensors(

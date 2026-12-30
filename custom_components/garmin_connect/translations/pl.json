@@ -776,6 +776,14 @@
         "schedule_id": { "name": "ID wpisu w kalendarzu", "description": "ID wpisu w kalendarzu (schedule_id z schedule_workout lub id zaplanowanego treningu)." }
       }
     },
+    "get_workout": {
+      "name": "Pobierz trening",
+      "description": "Zwróć pełną definicję treningu z biblioteki, np. aby ją zmienić i przekazać do update_workout.",
+      "fields": {
+        "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, do której konta należy trening." },
+        "workout_id": { "name": "ID treningu", "description": "ID treningu Garmin." }
+      }
+    },
     "add_body_composition": {
       "name": "Dodaj skład ciała",
       "description": "Dodaj pomiary składu ciała do Garmin Connect.",
@@ -934,6 +942,15 @@
         }
       }
     },
+    "set_activity_name": {
+      "name": "Zmień nazwę aktywności",
+      "description": "Zmienia nazwę aktywności. Pozostałe dane aktywności się nie zmieniają.",
+      "fields": {
+        "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, do której konta należy aktywność." },
+        "activity_id": { "name": "ID aktywności", "description": "Identyfikator aktywności." },
+        "name": { "name": "Nazwa", "description": "Nowa nazwa aktywności." }
+      }
+    },
     "add_dog_to_activity": {
       "name": "Dodaj psa do aktywności",
       "description": "Dodaje co najmniej jednego psa do aktywności. Psy już przypisane do aktywności pozostają.",
@@ -975,6 +992,14 @@
       "description": "Pobiera z Garmin Connect podsumowanie dnia (kroki, stres, Body Battery, tętno spoczynkowe, minuty intensywności) dla dowolnej daty i je zwraca.",
       "fields": {
         "date": { "name": "Data", "description": "Dzień do pobrania." },
+        "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, z której konta odczytać dane." }
+      }
+    },
+    "get_sleep_data": {
+      "name": "Pobierz dane snu",
+      "description": "Pobiera z Garmin Connect zapis snu dla dowolnej daty i zwraca jego przebiegi z nocy (pulsoksymetr, tętno, oddech, ruch, fazy snu, niespokojne momenty).",
+      "fields": {
+        "date": { "name": "Data", "description": "Dzień, w którym kończy się noc." },
         "entity_id": { "name": "Encja Garmin Connect", "description": "Opcjonalna encja Garmin Connect, z której konta odczytać dane." }
       }
     }
@@ -1025,12 +1050,14 @@
     "delete_workout_failed": { "message": "Nie udało się usunąć treningu: {error}" },
     "schedule_workout_failed": { "message": "Nie udało się zaplanować treningu: {error}" },
     "unschedule_workout_failed": { "message": "Nie udało się usunąć treningu z kalendarza: {error}" },
+    "get_workout_failed": { "message": "Nie udało się pobrać treningu: {error}" },
     "add_body_composition_failed": {
       "message": "Nie udało się dodać składu ciała: {error}"
     },
     "add_gear_to_activity_failed": {
       "message": "Nie udało się dodać sprzętu do aktywności: {error}"
     },
+    "set_activity_name_failed": { "message": "Nie udało się zmienić nazwy aktywności: {error}" },
     "add_dog_to_activity_failed": {
       "message": "Nie udało się dodać psa do aktywności: {error}"
     },
@@ -1068,7 +1095,8 @@
     "upload_activity_failed": {
       "message": "Nie udało się przesłać aktywności: {error}"
     },
-    "get_day_summary_failed": { "message": "Nie udało się pobrać podsumowania dnia: {error}" }
+    "get_day_summary_failed": { "message": "Nie udało się pobrać podsumowania dnia: {error}" },
+    "get_sleep_data_failed": { "message": "Nie udało się pobrać danych snu: {error}" }
   },
   "issues": {
     "connect_plus_required": {
