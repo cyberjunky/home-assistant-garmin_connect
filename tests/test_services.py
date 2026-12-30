@@ -132,7 +132,7 @@ async def second_account(
 async def test_setup_registers_all_services(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Setting up the integration registers all 18 actions."""
+    """Setting up the integration registers all 20 actions."""
     assert set(hass.services.async_services_for_domain(DOMAIN)) == {
         "set_active_gear",
         "add_body_composition",
@@ -153,6 +153,7 @@ async def test_setup_registers_all_services(
         "unschedule_workout",
         "get_workout",
         "get_day_summary",
+        "get_sleep_data",
     }
 
 
@@ -1585,7 +1586,10 @@ async def test_get_workout_missing(
 
 @pytest.mark.parametrize(
     ("answer", "reason"),
-    [({**_STORED_WORKOUT, "workoutId": 43}, "returned workout 43"), ({"workoutName": "Easy"}, "workoutId")],
+    [
+        ({**_STORED_WORKOUT, "workoutId": 43}, "returned workout 43"),
+        ({"workoutName": "Easy"}, "workoutId"),
+    ],
 )
 async def test_get_workout_other_identity_fails(
     hass: HomeAssistant,
@@ -1682,6 +1686,54 @@ async def test_get_day_summary_error_wrapped(
         with pytest.raises(HomeAssistantError) as err:
             await _call(hass, "get_day_summary", {"date": "2026-10-16"}, return_response=True)
         assert err.value.translation_key == "get_day_summary_failed"
+        assert not isinstance(err.value, ServiceValidationError)
+        assert err.value.__cause__ is error
+
+
+# ── Sleep data ──────────────────────────────────────────────────────────────
+
+
+async def test_get_sleep_data_requires_response(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """get_sleep_data only makes sense with return_response."""
+    mock_client.get_sleep_data.reset_mock()
+
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "get_sleep_data", {"date": "2026-10-17"})
+    mock_client.get_sleep_data.assert_not_awaited()
+
+
+async def test_get_sleep_data_returns_date_series_and_raw(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """get_sleep_data returns the requested date, the overnight series and the raw record."""
+    raw = {
+        "dailySleepDTO": {"sleepStartTimestampGMT": 1792206000000},
+        "sleepHeartRate": [{"startGMT": 1792206000000, "value": 54}],
+    }
+    mock_client.get_sleep_data.return_value = raw
+
+    response = await _call(hass, "get_sleep_data", {"date": "2026-10-17"}, return_response=True)
+
+    assert response["date"] == "2026-10-17"
+    assert response["raw"] == raw
+    assert response["sleep_start"] == "2026-10-17T03:00:00+00:00"
+    assert response["heart_rate"] == [{"time": "2026-10-17T03:00:00+00:00", "value": 54}]
+    assert response["spo2"] == []
+    mock_client.get_sleep_data.assert_awaited_with(date(2026, 10, 17))
+
+
+async def test_get_sleep_data_error_wrapped(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    """get_sleep_data wraps library failures in get_sleep_data_failed."""
+    for error in (GarminConnectError("boom"), ValueError("bad")):
+        mock_client.get_sleep_data.side_effect = error
+
+        with pytest.raises(HomeAssistantError) as err:
+            await _call(hass, "get_sleep_data", {"date": "2026-10-17"}, return_response=True)
+        assert err.value.translation_key == "get_sleep_data_failed"
         assert not isinstance(err.value, ServiceValidationError)
         assert err.value.__cause__ is error
 

@@ -632,6 +632,7 @@ async def init_integration(
 
     mock_client.today.return_value = date(2026, 1, 15)
     mock_client.get_daily_summary = AsyncMock(return_value={})
+    mock_client.get_sleep_data = AsyncMock(return_value={})
     mock_config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)

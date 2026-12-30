@@ -18,7 +18,8 @@
     "schedule_workout": { "service": "mdi:calendar-plus" },
     "unschedule_workout": { "service": "mdi:calendar-remove" },
     "get_workout": { "service": "mdi:clipboard-text-outline" },
-    "get_day_summary": { "service": "mdi:calendar-today" }
+    "get_day_summary": { "service": "mdi:calendar-today" },
+    "get_sleep_data": { "service": "mdi:sleep" }
   },
   "entity": {
     "sensor": {
