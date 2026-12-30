@@ -175,6 +175,14 @@ class BaseGarminCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 # fetched while it (disabled by default) is enabled.
 LATEST_HEART_RATE_CONTEXT = "latest_heart_rate"
 
+# Coordinator context of the Body Battery sensor: the day's samples are only
+# fetched while it is enabled.
+BODY_BATTERY_CONTEXT = "body_battery"
+
+# Coordinator context of the solar sensors: solar data costs a request per
+# device, so it is only fetched while at least one of them is enabled.
+SOLAR_CONTEXT = "solar"
+
 
 def connect_plus_issue_id(entry_id: str) -> str:
     """Repair issue raised while nutrition data needs Garmin Connect+."""
@@ -374,10 +382,17 @@ class CoreCoordinator(BaseGarminCoordinator):
         return not _CORE_OPT_IN_CONTEXTS.isdisjoint(self.async_contexts())
 
     async def _fetch(self) -> dict[str, Any]:
-        """Fetch core data, plus yesterday's summary and latest heart rate if used."""
+        """Fetch core data, plus what the enabled sensors need on top.
+
+        The first refresh runs before the sensors exist. The Body Battery
+        sensor is enabled by default, so its samples are asked for then too,
+        rather than repeating the whole core fetch for them; the library only
+        fetches them again after a new watch sync.
+        """
         contexts = set(self.async_contexts())
         data = await self.client.fetch_core_data(
-            latest_heart_rate=LATEST_HEART_RATE_CONTEXT in contexts
+            latest_heart_rate=LATEST_HEART_RATE_CONTEXT in contexts,
+            body_battery_timeline=self.data is None or BODY_BATTERY_CONTEXT in contexts,
         )
         if YESTERDAY_CONTEXT not in contexts:
             return data
@@ -495,8 +510,14 @@ class GearCoordinator(BaseGarminCoordinator):
     data_name = "gear"
 
     async def _fetch(self) -> dict[str, Any]:
-        """Fetch gear data; alarms are resolved in the Home Assistant time zone."""
-        return await self.client.fetch_gear_data(timezone=self.hass.config.time_zone)
+        """Fetch gear data; solar data only if a solar sensor is enabled.
+
+        Alarms are resolved in the Home Assistant time zone.
+        """
+        return await self.client.fetch_gear_data(
+            timezone=self.hass.config.time_zone,
+            solar=SOLAR_CONTEXT in self.async_contexts(),
+        )
 
 
 class BloodPressureCoordinator(BaseGarminCoordinator):

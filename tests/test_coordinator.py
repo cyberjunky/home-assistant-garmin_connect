@@ -251,7 +251,7 @@ async def test_gear_fetch_passes_home_assistant_time_zone(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: MagicMock
 ) -> None:
     """Alarms are resolved in HA's zone, not the process zone."""
-    mock_client.fetch_gear_data.assert_awaited_once_with(timezone=hass.config.time_zone)
+    mock_client.fetch_gear_data.assert_awaited_once_with(timezone=hass.config.time_zone, solar=True)
 
 
 async def test_coordinator_names_use_data_domain(init_integration: MockConfigEntry) -> None:
