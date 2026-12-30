@@ -43,6 +43,7 @@ Each data domain has its own `DataUpdateCoordinator` subclass in [coordinator.py
 | `BloodPressureCoordinator` | Latest BP reading (~3 sensors) |
 | `MenstrualCoordinator` | Menstrual data (~9 sensors, disabled by default) |
 | `NutritionCoordinator` | Consumed macros, goals, per-meal breakdown (~11 sensors, disabled by default, Connect+) |
+| `MoveIQCoordinator` | Move IQ events: walks, runs, rides detected by the watch (~6 sensors, disabled by default) |
 
 ### Sensor definitions
 

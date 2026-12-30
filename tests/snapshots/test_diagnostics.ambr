@@ -311,6 +311,13 @@
         'last_update_success': True,
         'update_interval_seconds': 300.0,
       }),
+      'move_iq': dict({
+        'data': dict({
+        }),
+        'data_keys_count': 0,
+        'last_update_success': True,
+        'update_interval_seconds': 300.0,
+      }),
       'nutrition': dict({
         'data': dict({
         }),

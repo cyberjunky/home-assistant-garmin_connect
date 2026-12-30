@@ -422,6 +422,24 @@
       "nutrition_remaining_calories": {
         "name": "Pozostałe kalorie"
       },
+      "move_iq_minutes_today": {
+        "name": "Move IQ minuty dzisiaj"
+      },
+      "move_iq_events_today": {
+        "name": "Move IQ zdarzenia dzisiaj"
+      },
+      "move_iq_walking_minutes_today": {
+        "name": "Move IQ chodzenie minuty dzisiaj"
+      },
+      "move_iq_running_minutes_today": {
+        "name": "Move IQ bieganie minuty dzisiaj"
+      },
+      "move_iq_cycling_minutes_today": {
+        "name": "Move IQ jazda na rowerze minuty dzisiaj"
+      },
+      "last_move_iq_event": {
+        "name": "Ostatnie zdarzenie Move IQ"
+      },
       "physique_rating": {
         "name": "Ocena sylwetki"
       },
