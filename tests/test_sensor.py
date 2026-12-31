@@ -1335,6 +1335,29 @@ async def test_scheduled_workout_sensors_add_steps_summary(
         ]
 
 
+@pytest.mark.parametrize(
+    "garmin_data",
+    [
+        {
+            "activity": {
+                "scheduledWorkouts": [
+                    {"title": "Recovery", "date": "2026-12-31"},
+                    {"title": "Sprint", "date": "2027-01-01", "workoutSteps": _WORKOUT_STEPS},
+                ]
+            }
+        }
+    ],
+    indirect=True,
+)
+async def test_upcoming_workouts_have_a_steps_summary(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Later workouts show their steps too; those without steps are left as they are."""
+    recovery, sprint = _state(hass, "nextScheduledWorkout").attributes["upcoming"]
+    assert recovery == {"title": "Recovery", "date": "2026-12-31"}
+    assert sprint["steps_summary"][1] == "Interval 4.83 km @ 141–159 bpm"
+
+
 async def test_scheduled_workout_without_steps_has_no_summary(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:

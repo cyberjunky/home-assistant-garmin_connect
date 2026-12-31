@@ -1168,7 +1168,9 @@ ACTIVITY_TRACKING_SENSORS: tuple[GarminConnectSensorEntityDescription, ...] = (
         value_fn=lambda data: (data.get("nextScheduledWorkout") or {}).get("title"),
         attributes_fn=lambda data: {
             **_scheduled_workout_attributes(data.get("nextScheduledWorkout") or {}),
-            "upcoming": data.get("scheduledWorkouts") or [],
+            "upcoming": [
+                _scheduled_workout_attributes(w) for w in data.get("scheduledWorkouts") or []
+            ],
         },
     ),
     GarminConnectSensorEntityDescription(

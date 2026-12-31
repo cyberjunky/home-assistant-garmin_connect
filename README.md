@@ -344,7 +344,7 @@ For a workout from your workout library (created in Garmin Connect, or synced fr
 - `steps_summary`: one readable line per step, e.g. `Interval 4.83 km @ 141–159 bpm` or `4× (Interval 400 m @ 4:00–4:30 /km; Recovery 1:30 @ HR zone 2)`. Distances and paces are metric.
 - `estimatedDistanceInMeters`, `estimatedDurationInSecs`, `workoutProvider`
 
-Garmin Coach / adaptive-plan sessions have no library workout. Their duration and steps are read from the training plan instead, with at most two extra requests an hour per workout. If Garmin doesn't return them, or it isn't clear which plan workout belongs to the session, the session comes without steps.
+Garmin Coach / adaptive-plan sessions have no library workout. Their duration and steps are read from the training plan instead, for the coming 7 days, at most hourly and again when the plan changes. If Garmin doesn't return them, or it isn't clear which plan workout belongs to the session, the session comes without steps.
 
 Example notification with today's workout:
 
@@ -355,7 +355,7 @@ data:
   message: "{{ (state_attr('sensor.garmin_connect_today_s_scheduled_workout', 'steps_summary') or []) | join('\n') }}"
 ```
 
-Scheduled workouts, the training plan's goal event (target race) and your other upcoming races and events (up to a year ahead) are also exposed as a `calendar.garmin_connect_scheduled_workouts` calendar entity — usable with HA's built-in Calendar dashboard card, `calendar.get_events`, and `trigger: calendar` automations. Today's and the next workout list their duration and steps as the event description.
+Scheduled workouts, the training plan's goal event (target race) and your other upcoming races and events (up to a year ahead) are also exposed as a `calendar.garmin_connect_scheduled_workouts` calendar entity — usable with HA's built-in Calendar dashboard card, `calendar.get_events`, and `trigger: calendar` automations. Workouts of the coming 7 days, and the next one, list their duration and steps as the event description. The `upcoming` attribute of the Next Scheduled Workout sensor has the same details.
 
 > **Note on adaptive/Coach plans:** don't expect a full plan's worth of sessions here. Garmin only assigns the *next* workout once it sees how the current one goes, so there's typically exactly one scheduled workout at a time, plus the plan's goal event far out on the calendar — with nothing in between. Confirmed directly against Garmin Connect's own calendar UI, not just this integration's access to it: the gap is real on Garmin's side.
 
