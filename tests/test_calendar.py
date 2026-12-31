@@ -312,7 +312,7 @@ def test_workout_description_has_the_duration(extra: dict[str, Any], description
 
 
 async def test_calendar_workout_description_lists_steps():
-    """The next workout's steps describe its calendar event; others keep their sport."""
+    """A workout's steps describe its calendar event; others keep their sport."""
     coord = MagicMock()
     next_workout = {
         "id": 1,
@@ -327,7 +327,7 @@ async def test_calendar_workout_description_lists_steps():
     coord.data = {
         "nextScheduledWorkout": next_workout,
         "scheduledWorkouts": [
-            {k: v for k, v in next_workout.items() if k != "workoutSteps"},
+            next_workout,
             {"id": 2, "date": "2026-10-31", "title": "Long Run", "sportTypeKey": "running"},
         ],
     }

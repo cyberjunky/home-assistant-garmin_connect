@@ -164,6 +164,25 @@ def test_repeat_group_lists_its_steps():
     assert step_summary(step) == "4× (Interval 400 m; Recovery 1:30)"
 
 
+def test_nested_repeats_of_a_plan_workout():
+    """A Garmin plan's Sprint workout: a repeat within a repeat, targets in m/s."""
+    sprint = {
+        "stepType": "interval",
+        "endCondition": "time",
+        "endConditionValue": 15.0,
+        "targetType": "pace.zone",
+        "targetValueOne": 4.88,
+        "targetValueTwo": 5.65,
+    }
+    rest = {"stepType": "rest", "endCondition": "time", "endConditionValue": 180.0}
+    recovery = {"stepType": "recovery", "endCondition": "time", "endConditionValue": 300.0}
+    inner = {"stepType": "repeat", "numberOfIterations": 3, "steps": [sprint, rest]}
+    outer = {"stepType": "repeat", "numberOfIterations": 3, "steps": [inner, recovery]}
+    assert step_summary(outer) == (
+        "3× (3× (Interval 0:15 @ 2:57–3:25 /km; Rest 3:00); Recovery 5:00)"
+    )
+
+
 def test_workout_without_steps_has_no_summary():
     """A workout without workoutSteps has no summary lines."""
     assert steps_summary({"title": "Benchmark Run"}) == []
